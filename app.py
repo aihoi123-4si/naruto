@@ -11,7 +11,7 @@ small,.stCaption{color:#b9c7d8}
 </style>
 """,unsafe_allow_html=True)
 st.markdown("# 🥷 NINJA CHAKRA ONLINE — EXPANDED EDITION")
-st.caption("Chiến dịch Naruto → Naruto Shippuden theo 12 chương cốt truyện, nhiệm vụ phải được nhận trước khi kẻ địch xuất hiện.")
+st.caption("Chế độ kể chuyện theo thứ tự 220 tập Naruto và 500 tập Shippuden · không còn gameplay đánh quái tự do.")
 st.info("Điều khiển: J mở nhiệm vụ · phím 0 nhận nhiệm vụ cốt truyện · WASD di chuyển · Chuột trái đánh · Z/X/C/V kỹ năng · Space né · E thuốc · F NPC · I túi đồ · J nhiệm vụ · M bản đồ · P tạm dừng · N vùng tiếp theo · H chọn nhân vật · F1–F4 đổi Naruto/Sasuke/Kakashi/Itachi · T biến thân Cửu Vĩ/Susanoo · Y đổi Sharingan/Mangekyou/Rinnegan · B gọi Boss Akatsuki.")
 
 html = r"""
@@ -21,7 +21,7 @@ html = r"""
 #shell{max-width:1120px;margin:0 auto;padding:8px}#game{width:100%;height:auto;display:block;border:1px solid #e8c17b;border-radius:18px;background:#172b25;touch-action:none;cursor:crosshair;box-shadow:0 18px 55px #000b,0 0 0 5px #ffffff0a;image-rendering:auto}
 #shell{filter:drop-shadow(0 8px 24px #0008)}
 #help{padding:9px;text-align:center;color:#b9c7d8;font-size:12px;line-height:1.7}
-</style></head><body><div id="shell"><canvas id="game" width="1000" height="650"></canvas><div id="help">WASD di chuyển · Click đánh · Z/X/C/V kỹ năng · Space né · E thuốc · I túi đồ · J nhiệm vụ · M bản đồ · P tạm dừng · N khu tiếp theo</div></div><script>
+</style></head><body><div id="shell"><canvas id="game" width="1000" height="650"></canvas><div id="help">ENTER / → xem tập tiếp theo · ← tập trước · M bật/tắt nhạc · S bật/tắt hiệu ứng · J danh sách tập</div></div><script>
 
 (()=>{
 
@@ -44,6 +44,7 @@ x:W/2,y:H/2,down:false}
 ;
 
 let lastTime=0,paused=false,gameOver=false,screen='game',toastText='',toastTime=0,shake=0,clock=0;
+let episodeMode=true, episodeNumber=1, musicOn=false, sfxOn=true, audioCtx=null, musicTimer=null;
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -3110,6 +3111,49 @@ characterMenu=false;
 }
 ;
 
+// ========================= CHẾ ĐỘ PHIM TẬP-TỪNG-TẬP =========================
+const EPISODE_ARCS=[
+ {start:1,end:5,name:'Khởi đầu: Naruto Uzumaki',place:'Làng Lá',summary:'Naruto tìm cách được công nhận, những mối quan hệ đầu tiên và con đường trở thành ninja.'},
+ {start:6,end:19,name:'Đội 7 và Sóng Quốc',place:'Sóng Quốc',summary:'Đội 7 nhận nhiệm vụ hộ tống, lần đầu đối mặt hiểm nguy thật sự và hiểu ý nghĩa của đồng đội.'},
+ {start:20,end:67,name:'Kỳ thi Chuunin',place:'Làng Lá và Rừng Tử Thần',summary:'Các đội ninja từ nhiều làng hội tụ. Những thử thách kiểm tra kỹ năng, ý chí và lòng can đảm.'},
+ {start:68,end:80,name:'Cuộc xâm lăng Làng Lá',place:'Làng Lá',summary:'Làng Lá đứng trước biến cố lớn; các ninja phải bảo vệ quê hương.'},
+ {start:81,end:100,name:'Tìm kiếm Tsunade',place:'Hành trình ngoài làng',summary:'Naruto gặp những người thầy và đồng minh mới, đồng thời rèn luyện một nhẫn thuật mạnh mẽ.'},
+ {start:101,end:135,name:'Nhiệm vụ giải cứu Sasuke',place:'Thung lũng Tận Cùng',summary:'Tình bạn và lựa chọn đối đầu nhau khi Sasuke rời làng. Naruto quyết tâm đưa bạn trở về.'},
+ {start:136,end:220,name:'Những chuyến hành trình cuối Naruto',place:'Nhiều địa điểm',summary:'Các nhiệm vụ và cuộc gặp gỡ mở rộng thế giới ninja trước khi câu chuyện chuyển sang Shippuden.'},
+ {start:221,end:252,name:'Shippuden: Giải cứu Kazekage',place:'Làng Cát',summary:'Naruto trở về sau thời gian huấn luyện. Akatsuki nhắm đến Kazekage Gaara.'},
+ {start:253,end:289,name:'Cầu Tenchi và Hidan–Kakuzu',place:'Cầu Tenchi và Hỏa Quốc',summary:'Đội Kakashi điều tra dấu vết Orochimaru; mối đe dọa Akatsuki ngày càng rõ rệt.'},
+ {start:290,end:310,name:'Ba Vĩ và truyện phụ',place:'Rừng và hồ',summary:'Những nhiệm vụ đan xen mở rộng hành trình của các ninja.'},
+ {start:311,end:342,name:'Itachi và Sasuke',place:'Nơi ẩn náu Uchiha',summary:'Sasuke tiến gần sự thật về gia tộc; Naruto tiếp tục tìm cách thay đổi số phận bạn mình.'},
+ {start:343,end:395,name:'Pain tấn công Làng Lá',place:'Làng Lá',summary:'Làng Lá đối mặt một cuộc tấn công tàn khốc và Naruto phải đối diện câu hỏi về thù hận, hòa bình.'},
+ {start:396,end:450,name:'Hội nghị Ngũ Kage',place:'Thiết Quốc',summary:'Cán cân quyền lực thay đổi, các làng chuẩn bị cho cuộc chiến lớn.'},
+ {start:451,end:479,name:'Đại chiến Ninja lần thứ tư',place:'Chiến trường liên minh',summary:'Liên minh Shinobi đối đầu đội quân được triệu hồi và những bí mật của thế giới ninja.'},
+ {start:480,end:500,name:'Kết thúc Shippuden',place:'Thung lũng Tận Cùng',summary:'Những trận chiến cuối cùng khép lại vòng xoáy thù hận và mở ra tương lai mới.'}
+].filter(a=>Number.isInteger(a.end));
+function episodeArc(n){return EPISODE_ARCS.find(a=>n>=a.start&&n<=a.end)||EPISODE_ARCS[EPISODE_ARCS.length-1];}
+function episodeLabel(n){return n<=220?'NARUTO':'NARUTO SHIPPUDEN';}
+function episodeSummary(n){const a=episodeArc(n);return {arc:a,title:`Tập ${n} · ${a.name}`,desc:a.summary,place:a.place};}
+function saveEpisode(){save.episodeNumber=episodeNumber;safeSave();}
+function nextEpisode(delta){episodeNumber=clamp(episodeNumber+delta,1,720);saveEpisode();playSfx('page');}
+function playSfx(kind){if(!sfxOn)return;try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.value=kind==='page'?520:kind==='select'?740:260;g.gain.setValueAtTime(.045,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.16);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.17);}catch(e){}}
+function toggleMusic(){musicOn=!musicOn;if(musicOn){try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();audioCtx.resume();startOriginalMusic();}catch(e){musicOn=false;}}else{if(musicTimer)clearInterval(musicTimer);musicTimer=null;} }
+function startOriginalMusic(){if(musicTimer)clearInterval(musicTimer);let step=0;const notes=[196,220,261.63,293.66,261.63,220,174.61,196];musicTimer=setInterval(()=>{if(!musicOn||!audioCtx)return;try{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=notes[step++%notes.length];g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.linearRampToValueAtTime(.025,audioCtx.currentTime+.08);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+1.05);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+1.1);}catch(e){}},650);}
+function drawEpisodeScreen(){const ep=episodeSummary(episodeNumber);rect(0,0,W,H,'#07101beF');
+ // layered cinematic background
+ const grad=ctx.createLinearGradient(0,0,W,H);grad.addColorStop(0,'#203d55');grad.addColorStop(.55,'#17283a');grad.addColorStop(1,'#101724');rect(0,0,W,H,grad);
+ for(let i=0;i<22;i++){const x=(i*137+clock*8)%W,y=(i*71)%H;ctx.fillStyle='#ffffff12';ctx.beginPath();ctx.arc(x,y,1.5+(i%3),0,TAU);ctx.fill();}
+ text('THE NINJA CHRONICLES',W/2,65,16,'#f3bd71','center');text(episodeLabel(episodeNumber),W/2,108,31,'#fff','center');
+ rect(105,145,790,350,'#0c1725df');ctx.strokeStyle='#d4a45e';ctx.lineWidth=2;ctx.strokeRect(105,145,790,350);
+ text(`TẬP ${episodeNumber} / 720`,145,185,16,'#ffd58b');text(ep.title,145,235,25,'#fff');text('BỐI CẢNH: '+ep.place,145,278,14,'#9fd6ff');
+ wrapText(ep.desc,145,325,700,23,16,'#e4ebf4');
+ const arc=ep.arc;text('GIAI ĐOẠN CỐT TRUYỆN',145,415,11,'#ffd58b');text(arc.name,145,443,17,'#fff');
+ rect(145,465,710,8,'#34465a');rect(145,465,710*(episodeNumber/720),8,'#d99b4c');
+ text('← TẬP TRƯỚC',145,545,13,'#b8c8d9');text('ENTER / →  TẬP TIẾP THEO',W/2,545,14,'#ffd58b','center');text('J: danh sách tập    M: '+(musicOn?'tắt nhạc':'bật nhạc')+'    S: '+(sfxOn?'tắt hiệu ứng':'bật hiệu ứng'),W/2,590,13,'#b8c8d9','center');
+ text('Tiến trình tự lưu · Chế độ kể chuyện, không có quái tự tấn công',W/2,625,11,'#8296ac','center');}
+function wrapText(str,x,y,maxWidth,lineHeight,fontSize,color){ctx.font=`${fontSize}px Arial`;ctx.fillStyle=color;const words=str.split(' ');let line='',yy=y;for(const w of words){const test=line+w+' ';if(ctx.measureText(test).width>maxWidth&&line){ctx.fillText(line,x,yy);line=w+' ';yy+=lineHeight;}else line=test;}ctx.fillText(line,x,yy);}
+const episodeBaseRender=render;render=function(){if(episodeMode){drawEpisodeScreen();return;}episodeBaseRender();};
+const episodeBaseUpdate=update;update=function(dt){if(episodeMode){clock+=dt;return;}episodeBaseUpdate(dt);};
+const episodeBaseKeyDown=keyDown;keyDown=function(e){const k=e.key.toLowerCase();if(episodeMode){if(k==='enter'||k==='arrowright'||k===' '){nextEpisode(1);}else if(k==='arrowleft'||k==='backspace'){nextEpisode(-1);}else if(k==='m'){toggleMusic();}else if(k==='s'){sfxOn=!sfxOn;playSfx('select');}else if(k==='j'){const n=prompt('Nhập số tập muốn xem (1–720):',String(episodeNumber));if(n!==null&&/^\d+$/.test(n)){episodeNumber=clamp(Number(n),1,720);saveEpisode();playSfx('select');}}else if(k==='escape'){episodeMode=false;notify('Đã chuyển sang chế độ tự do. Nhấn J để mở nhiệm vụ.');}e.preventDefault();return;}episodeBaseKeyDown(e);};
+
 // ========================= KHỞI ĐỘNG =========================
 resetZone();
 
@@ -3119,7 +3163,7 @@ player.ch=maxChakra();
 
 if(save.zone>0&&!save.unlocked.includes(save.zone))save.zone=0;
 
-notify('Chào mừng đến Ninja Chakra Online! Hãy gặp Trưởng Làng nhận nhiệm vụ.');
+notify('Chế độ xem theo tập đã sẵn sàng. Nhấn ENTER để bắt đầu.');
 
 requestAnimationFrame(loop);
 
@@ -3130,7 +3174,7 @@ requestAnimationFrame(loop);
 </script></body></html>
 """
 components.html(html,height=760,scrolling=False)
-st.markdown("### Hệ thống đã có trong bản mở rộng")
-st.write("• 6 khu vực, 12 loại quái và 6 Boss chính. • 10 thanh kiếm, 12 nhẫn thuật, 5 bậc độ hiếm. • Chọn Naruto/Sasuke/Kakashi/Itachi, Cửu Vĩ, Susanoo, Sharingan/Mangekyou/Rinnegan. • Akatsuki Raid: Pain, Itachi, Kisame, Obito. • Nhiệm vụ cốt truyện, NPC, shop, gacha, dịch chuyển, túi đồ và lưu tiến trình.")
-st.caption("Fan-made game lấy cảm hứng từ thế giới ninja/Naruto; không phải sản phẩm chính thức.")
+st.markdown("### Chế độ kể chuyện theo tập")
+st.write("• Có 720 mốc tập theo thứ tự Naruto (1–220) và Shippuden (221–720). • Nhấn ENTER để sang tập, mũi tên trái để xem lại, J để nhập số tập. • Nhạc nền tổng hợp và hiệu ứng chuyển tập được tạo bằng Web Audio; M/S để bật tắt. • Tiến trình tập được tự lưu.")
+st.caption("Fan-made, không chính thức. Các mốc tập hiện là khung tiến trình theo số tập và arc; tiêu đề/tóm tắt chưa phải danh mục chính thức chính xác cho từng tập.")
 
