@@ -21,7 +21,7 @@ html = r"""
 #shell{max-width:1120px;margin:0 auto;padding:8px}#game{width:100%;height:auto;display:block;border:1px solid #e8c17b;border-radius:18px;background:#172b25;touch-action:none;cursor:crosshair;box-shadow:0 18px 55px #000b,0 0 0 5px #ffffff0a;image-rendering:auto}
 #shell{filter:drop-shadow(0 8px 24px #0008)}
 #help{padding:9px;text-align:center;color:#b9c7d8;font-size:12px;line-height:1.7}
-</style></head><body><div id="shell"><canvas id="game" width="1000" height="650"></canvas><div id="help">ENTER / → xem tập tiếp theo · ← tập trước · M bật/tắt nhạc · S bật/tắt hiệu ứng · J danh sách tập</div></div><script>
+</style></head><body><div id="shell"><canvas id="game" width="1000" height="650" tabindex="0" aria-label="Naruto game"></canvas><div id="help">SPACE vào game · chọn tập bằng ←/→ và ↑/↓ · J nhập số tập · SPACE bắt đầu · M nhạc · S hiệu ứng</div></div><script>
 
 (()=>{
 
@@ -45,6 +45,7 @@ x:W/2,y:H/2,down:false}
 
 let lastTime=0,paused=false,gameOver=false,screen='game',toastText='',toastTime=0,shake=0,clock=0;
 let episodeMode=true, episodeNumber=1, musicOn=false, sfxOn=true, audioCtx=null, musicTimer=null;
+let startScreen=true, episodeSelect=false;
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -3137,22 +3138,53 @@ function nextEpisode(delta){episodeNumber=clamp(episodeNumber+delta,1,720);saveE
 function playSfx(kind){if(!sfxOn)return;try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.value=kind==='page'?520:kind==='select'?740:260;g.gain.setValueAtTime(.045,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.16);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.17);}catch(e){}}
 function toggleMusic(){musicOn=!musicOn;if(musicOn){try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();audioCtx.resume();startOriginalMusic();}catch(e){musicOn=false;}}else{if(musicTimer)clearInterval(musicTimer);musicTimer=null;} }
 function startOriginalMusic(){if(musicTimer)clearInterval(musicTimer);let step=0;const notes=[196,220,261.63,293.66,261.63,220,174.61,196];musicTimer=setInterval(()=>{if(!musicOn||!audioCtx)return;try{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=notes[step++%notes.length];g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.linearRampToValueAtTime(.025,audioCtx.currentTime+.08);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+1.05);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+1.1);}catch(e){}},650);}
-function drawEpisodeScreen(){const ep=episodeSummary(episodeNumber);rect(0,0,W,H,'#07101beF');
- // layered cinematic background
+function drawEpisodeScreen(){
+ if(startScreen){
+  rect(0,0,W,H,'#101d2b');
+  const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#294e65');g.addColorStop(.55,'#17283a');g.addColorStop(1,'#101521');rect(0,0,W,H,g);
+  for(let i=0;i<35;i++){const x=(i*113+clock*10)%W,y=(i*67)%H;ctx.fillStyle='#ffffff18';ctx.beginPath();ctx.arc(x,y,1+i%3,0,TAU);ctx.fill();}
+  text('NARUTO',W/2,150,24,'#f3bd71','center');text('THE NINJA CHRONICLES',W/2,215,42,'#fff','center');
+  text('HÀNH TRÌNH TỪ NARUTO ĐẾN SHIPPUDEN',W/2,260,16,'#bcd4e8','center');
+  rect(310,335,380,76,'#b56b32');ctx.strokeStyle='#ffe0a3';ctx.lineWidth=2;ctx.strokeRect(310,335,380,76);
+  text('NHẤN SPACE ĐỂ VÀO GAME',W/2,382,21,'#fff','center');
+  text('Sau đó chọn tập muốn bắt đầu · J nhập số tập · M bật/tắt nhạc',W/2,470,14,'#d1dfeb','center');
+  text('220 tập Naruto  ·  500 tập Naruto Shippuden',W/2,520,15,'#f3bd71','center');
+  text('Nhấp vào khung game một lần nếu bàn phím chưa nhận',W/2,610,12,'#8fa6bd','center');return;
+ }
+ if(episodeSelect){
+  rect(0,0,W,H,'#101d2b');const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#294e65');g.addColorStop(1,'#111925');rect(0,0,W,H,g);
+  text('CHỌN TẬP MUỐN CHƠI',W/2,95,30,'#fff','center');
+  rect(190,155,620,290,'#0c1725df');ctx.strokeStyle='#d4a45e';ctx.lineWidth=2;ctx.strokeRect(190,155,620,290);
+  text(`TẬP ${episodeNumber} / 720`,W/2,225,38,'#ffd58b','center');
+  text(episodeLabel(episodeNumber),W/2,270,21,'#fff','center');
+  const ep=episodeSummary(episodeNumber);text(ep.arc.name,W/2,320,18,'#9fd6ff','center');text('Bối cảnh: '+ep.place,W/2,355,15,'#d8e4ef','center');
+  text('← / → đổi tập   ·   ↑ / ↓ đổi 10 tập   ·   J nhập số tập',W/2,400,14,'#b8c8d9','center');
+  rect(330,485,340,65,'#b56b32');ctx.strokeStyle='#ffe0a3';ctx.strokeRect(330,485,340,65);text('SPACE — BẮT ĐẦU TẬP NÀY',W/2,525,17,'#fff','center');
+  text('ESC quay lại màn hình đầu',W/2,600,13,'#9db0c5','center');return;
+ }
+ const ep=episodeSummary(episodeNumber);rect(0,0,W,H,'#07101beF');
  const grad=ctx.createLinearGradient(0,0,W,H);grad.addColorStop(0,'#203d55');grad.addColorStop(.55,'#17283a');grad.addColorStop(1,'#101724');rect(0,0,W,H,grad);
  for(let i=0;i<22;i++){const x=(i*137+clock*8)%W,y=(i*71)%H;ctx.fillStyle='#ffffff12';ctx.beginPath();ctx.arc(x,y,1.5+(i%3),0,TAU);ctx.fill();}
  text('THE NINJA CHRONICLES',W/2,65,16,'#f3bd71','center');text(episodeLabel(episodeNumber),W/2,108,31,'#fff','center');
  rect(105,145,790,350,'#0c1725df');ctx.strokeStyle='#d4a45e';ctx.lineWidth=2;ctx.strokeRect(105,145,790,350);
  text(`TẬP ${episodeNumber} / 720`,145,185,16,'#ffd58b');text(ep.title,145,235,25,'#fff');text('BỐI CẢNH: '+ep.place,145,278,14,'#9fd6ff');
- wrapText(ep.desc,145,325,700,23,16,'#e4ebf4');
- const arc=ep.arc;text('GIAI ĐOẠN CỐT TRUYỆN',145,415,11,'#ffd58b');text(arc.name,145,443,17,'#fff');
+ wrapText(ep.desc,145,325,700,23,16,'#e4ebf4');const arc=ep.arc;text('GIAI ĐOẠN CỐT TRUYỆN',145,415,11,'#ffd58b');text(arc.name,145,443,17,'#fff');
  rect(145,465,710,8,'#34465a');rect(145,465,710*(episodeNumber/720),8,'#d99b4c');
- text('← TẬP TRƯỚC',145,545,13,'#b8c8d9');text('ENTER / →  TẬP TIẾP THEO',W/2,545,14,'#ffd58b','center');text('J: danh sách tập    M: '+(musicOn?'tắt nhạc':'bật nhạc')+'    S: '+(sfxOn?'tắt hiệu ứng':'bật hiệu ứng'),W/2,590,13,'#b8c8d9','center');
- text('Tiến trình tự lưu · Chế độ kể chuyện, không có quái tự tấn công',W/2,625,11,'#8296ac','center');}
+ text('← TẬP TRƯỚC',145,545,13,'#b8c8d9');text('SPACE / →  TẬP TIẾP THEO',W/2,545,14,'#ffd58b','center');text('J: chọn tập    M: '+(musicOn?'tắt nhạc':'bật nhạc')+'    S: '+(sfxOn?'tắt hiệu ứng':'bật hiệu ứng'),W/2,590,13,'#b8c8d9','center');
+ text('Tiến trình tự lưu · Chế độ kể chuyện, không có quái tự tấn công',W/2,625,11,'#8296ac','center');
+}
 function wrapText(str,x,y,maxWidth,lineHeight,fontSize,color){ctx.font=`${fontSize}px Arial`;ctx.fillStyle=color;const words=str.split(' ');let line='',yy=y;for(const w of words){const test=line+w+' ';if(ctx.measureText(test).width>maxWidth&&line){ctx.fillText(line,x,yy);line=w+' ';yy+=lineHeight;}else line=test;}ctx.fillText(line,x,yy);}
 const episodeBaseRender=render;render=function(){if(episodeMode){drawEpisodeScreen();return;}episodeBaseRender();};
 const episodeBaseUpdate=update;update=function(dt){if(episodeMode){clock+=dt;return;}episodeBaseUpdate(dt);};
-const episodeBaseKeyDown=keyDown;keyDown=function(e){const k=e.key.toLowerCase();if(episodeMode){if(k==='enter'||k==='arrowright'||k===' '){nextEpisode(1);}else if(k==='arrowleft'||k==='backspace'){nextEpisode(-1);}else if(k==='m'){toggleMusic();}else if(k==='s'){sfxOn=!sfxOn;playSfx('select');}else if(k==='j'){const n=prompt('Nhập số tập muốn xem (1–720):',String(episodeNumber));if(n!==null&&/^\d+$/.test(n)){episodeNumber=clamp(Number(n),1,720);saveEpisode();playSfx('select');}}else if(k==='escape'){episodeMode=false;notify('Đã chuyển sang chế độ tự do. Nhấn J để mở nhiệm vụ.');}e.preventDefault();return;}episodeBaseKeyDown(e);};
+const episodeBaseKeyDown=keyDown;
+function chooseEpisodePrompt(){const n=prompt('Nhập số tập muốn chơi (1–720):',String(episodeNumber));if(n!==null&&/^\d+$/.test(n)){episodeNumber=clamp(Number(n),1,720);saveEpisode();playSfx('select');}}
+keyDown=function(e){const k=e.key.toLowerCase();if(episodeMode){
+ if(startScreen){if(k===' '||k==='enter'){startScreen=false;episodeSelect=true;playSfx('select');}else if(k==='m'){toggleMusic();}e.preventDefault();return;}
+ if(episodeSelect){if(k===' '||k==='enter'){episodeSelect=false;startScreen=false;saveEpisode();playSfx('page');}else if(k==='arrowright'){episodeNumber=clamp(episodeNumber+1,1,720);saveEpisode();}else if(k==='arrowleft'){episodeNumber=clamp(episodeNumber-1,1,720);saveEpisode();}else if(k==='arrowup'){episodeNumber=clamp(episodeNumber+10,1,720);saveEpisode();}else if(k==='arrowdown'){episodeNumber=clamp(episodeNumber-10,1,720);saveEpisode();}else if(k==='j'){chooseEpisodePrompt();}else if(k==='escape'){episodeSelect=false;startScreen=true;}else if(k==='m'){toggleMusic();}e.preventDefault();return;}
+ if(k===' '||k==='enter'||k==='arrowright'){nextEpisode(1);}else if(k==='arrowleft'||k==='backspace'){nextEpisode(-1);}else if(k==='j'){chooseEpisodePrompt();}else if(k==='m'){toggleMusic();}else if(k==='s'){sfxOn=!sfxOn;playSfx('select');}else if(k==='escape'){episodeSelect=true;}e.preventDefault();return;}episodeBaseKeyDown(e);};
+canvas.addEventListener('pointerdown',()=>canvas.focus());
+canvas.addEventListener('click',e=>{if(!episodeMode)return;const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;if(startScreen){startScreen=false;episodeSelect=true;playSfx('select');return;}if(episodeSelect){if(y>465&&y<560){episodeSelect=false;saveEpisode();playSfx('page');}else if(x<350)episodeNumber=clamp(episodeNumber-1,1,720);else if(x>650)episodeNumber=clamp(episodeNumber+1,1,720);saveEpisode();return;}if(y>510&&y<570){nextEpisode(1);}else if(x<300&&y>500){nextEpisode(-1);}});
+
 
 // ========================= KHỞI ĐỘNG =========================
 resetZone();
@@ -3175,6 +3207,6 @@ requestAnimationFrame(loop);
 """
 components.html(html,height=760,scrolling=False)
 st.markdown("### Chế độ kể chuyện theo tập")
-st.write("• Có 720 mốc tập theo thứ tự Naruto (1–220) và Shippuden (221–720). • Nhấn ENTER để sang tập, mũi tên trái để xem lại, J để nhập số tập. • Nhạc nền tổng hợp và hiệu ứng chuyển tập được tạo bằng Web Audio; M/S để bật tắt. • Tiến trình tập được tự lưu.")
+st.write("• Có 720 mốc tập theo thứ tự Naruto (1–220) và Shippuden (221–720). • Nhấn SPACE để vào game, chọn tập bằng phím mũi tên hoặc J để nhập số tập, rồi SPACE để bắt đầu. • Nhạc nền tổng hợp và hiệu ứng chuyển tập được tạo bằng Web Audio; M/S để bật tắt. • Tiến trình tập được tự lưu.")
 st.caption("Fan-made, không chính thức. Các mốc tập hiện là khung tiến trình theo số tập và arc; tiêu đề/tóm tắt chưa phải danh mục chính thức chính xác cho từng tập.")
 
