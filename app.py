@@ -11,7 +11,7 @@ small,.stCaption{color:#b9c7d8}
 </style>
 """,unsafe_allow_html=True)
 st.markdown("# 🥷 NINJA CHAKRA ONLINE — EXPANDED EDITION")
-st.caption("Chế độ kể chuyện theo thứ tự 220 tập Naruto và 500 tập Shippuden · không còn gameplay đánh quái tự do.")
+st.caption("Game phiêu lưu theo tập: mỗi tập có màn chơi, mục tiêu, tương tác và điều kiện hoàn thành riêng; không có quái tự động tấn công.")
 st.info("Điều khiển: J mở nhiệm vụ · phím 0 nhận nhiệm vụ cốt truyện · WASD di chuyển · Chuột trái đánh · Z/X/C/V kỹ năng · Space né · E thuốc · F NPC · I túi đồ · J nhiệm vụ · M bản đồ · P tạm dừng · N vùng tiếp theo · H chọn nhân vật · F1–F4 đổi Naruto/Sasuke/Kakashi/Itachi · T biến thân Cửu Vĩ/Susanoo · Y đổi Sharingan/Mangekyou/Rinnegan · B gọi Boss Akatsuki.")
 
 html = r"""
@@ -21,7 +21,7 @@ html = r"""
 #shell{max-width:1120px;margin:0 auto;padding:8px}#game{width:100%;height:auto;display:block;border:1px solid #e8c17b;border-radius:18px;background:#172b25;touch-action:none;cursor:crosshair;box-shadow:0 18px 55px #000b,0 0 0 5px #ffffff0a;image-rendering:auto}
 #shell{filter:drop-shadow(0 8px 24px #0008)}
 #help{padding:9px;text-align:center;color:#b9c7d8;font-size:12px;line-height:1.7}
-</style></head><body><div id="shell"><canvas id="game" width="1000" height="650" tabindex="0" aria-label="Naruto game"></canvas><div id="help">SPACE vào game · chọn tập bằng ←/→ và ↑/↓ · J nhập số tập · SPACE bắt đầu · M nhạc · S hiệu ứng</div></div><script>
+</style></head><body><div id="shell"><canvas id="game" width="1000" height="650" tabindex="0" aria-label="Naruto game"></canvas><div id="help">SPACE vào game/chọn tập/tiếp tục · WASD di chuyển · E tương tác · J chọn tập · M nhạc · S hiệu ứng</div></div><script>
 
 (()=>{
 
@@ -517,6 +517,7 @@ let save=Object.assign({
 );
 
 for(const k of Object.keys(DEFAULT_SAVE))if(save[k]===undefined)save[k]=DEFAULT_SAVE[k];
+episodeNumber=clamp(Number(save.episodeNumber||1),1,720);
 if(save.storyIndex===undefined)save.storyIndex=0;if(save.storyAccepted===undefined)save.storyAccepted=false;if(save.storyProgress===undefined)save.storyProgress=0;
 
 let player={
@@ -3112,79 +3113,143 @@ characterMenu=false;
 }
 ;
 
-// ========================= CHẾ ĐỘ PHIM TẬP-TỪNG-TẬP =========================
+// ========================= CHẾ ĐỘ PHIÊU LƯU TỪNG TẬP =========================
+// Mỗi số tập mở một màn chơi có mục tiêu, nhân vật tương tác và điều kiện hoàn thành.
 const EPISODE_ARCS=[
- {start:1,end:5,name:'Khởi đầu: Naruto Uzumaki',place:'Làng Lá',summary:'Naruto tìm cách được công nhận, những mối quan hệ đầu tiên và con đường trở thành ninja.'},
- {start:6,end:19,name:'Đội 7 và Sóng Quốc',place:'Sóng Quốc',summary:'Đội 7 nhận nhiệm vụ hộ tống, lần đầu đối mặt hiểm nguy thật sự và hiểu ý nghĩa của đồng đội.'},
- {start:20,end:67,name:'Kỳ thi Chuunin',place:'Làng Lá và Rừng Tử Thần',summary:'Các đội ninja từ nhiều làng hội tụ. Những thử thách kiểm tra kỹ năng, ý chí và lòng can đảm.'},
- {start:68,end:80,name:'Cuộc xâm lăng Làng Lá',place:'Làng Lá',summary:'Làng Lá đứng trước biến cố lớn; các ninja phải bảo vệ quê hương.'},
- {start:81,end:100,name:'Tìm kiếm Tsunade',place:'Hành trình ngoài làng',summary:'Naruto gặp những người thầy và đồng minh mới, đồng thời rèn luyện một nhẫn thuật mạnh mẽ.'},
- {start:101,end:135,name:'Nhiệm vụ giải cứu Sasuke',place:'Thung lũng Tận Cùng',summary:'Tình bạn và lựa chọn đối đầu nhau khi Sasuke rời làng. Naruto quyết tâm đưa bạn trở về.'},
- {start:136,end:220,name:'Những chuyến hành trình cuối Naruto',place:'Nhiều địa điểm',summary:'Các nhiệm vụ và cuộc gặp gỡ mở rộng thế giới ninja trước khi câu chuyện chuyển sang Shippuden.'},
- {start:221,end:252,name:'Shippuden: Giải cứu Kazekage',place:'Làng Cát',summary:'Naruto trở về sau thời gian huấn luyện. Akatsuki nhắm đến Kazekage Gaara.'},
- {start:253,end:289,name:'Cầu Tenchi và Hidan–Kakuzu',place:'Cầu Tenchi và Hỏa Quốc',summary:'Đội Kakashi điều tra dấu vết Orochimaru; mối đe dọa Akatsuki ngày càng rõ rệt.'},
- {start:290,end:310,name:'Ba Vĩ và truyện phụ',place:'Rừng và hồ',summary:'Những nhiệm vụ đan xen mở rộng hành trình của các ninja.'},
- {start:311,end:342,name:'Itachi và Sasuke',place:'Nơi ẩn náu Uchiha',summary:'Sasuke tiến gần sự thật về gia tộc; Naruto tiếp tục tìm cách thay đổi số phận bạn mình.'},
- {start:343,end:395,name:'Pain tấn công Làng Lá',place:'Làng Lá',summary:'Làng Lá đối mặt một cuộc tấn công tàn khốc và Naruto phải đối diện câu hỏi về thù hận, hòa bình.'},
- {start:396,end:450,name:'Hội nghị Ngũ Kage',place:'Thiết Quốc',summary:'Cán cân quyền lực thay đổi, các làng chuẩn bị cho cuộc chiến lớn.'},
- {start:451,end:479,name:'Đại chiến Ninja lần thứ tư',place:'Chiến trường liên minh',summary:'Liên minh Shinobi đối đầu đội quân được triệu hồi và những bí mật của thế giới ninja.'},
- {start:480,end:500,name:'Kết thúc Shippuden',place:'Thung lũng Tận Cùng',summary:'Những trận chiến cuối cùng khép lại vòng xoáy thù hận và mở ra tương lai mới.'}
-].filter(a=>Number.isInteger(a.end));
-function episodeArc(n){return EPISODE_ARCS.find(a=>n>=a.start&&n<=a.end)||EPISODE_ARCS[EPISODE_ARCS.length-1];}
+ {start:1,end:5,name:'Khởi đầu: Naruto Uzumaki',place:'Làng Lá',summary:'Naruto tìm cách được công nhận và bắt đầu con đường ninja.'},
+ {start:6,end:19,name:'Đội 7 và Sóng Quốc',place:'Sóng Quốc',summary:'Đội 7 thực hiện nhiệm vụ hộ tống, đối mặt những ninja nguy hiểm và học ý nghĩa đồng đội.'},
+ {start:20,end:67,name:'Kỳ thi Chuunin',place:'Làng Lá và Rừng Tử Thần',summary:'Các ninja trẻ vượt qua thử thách về kỹ năng, lòng can đảm và tinh thần đồng đội.'},
+ {start:68,end:80,name:'Cuộc xâm lăng Làng Lá',place:'Làng Lá',summary:'Các ninja bảo vệ quê hương trước cuộc tấn công bất ngờ.'},
+ {start:81,end:100,name:'Tìm kiếm Tsunade',place:'Hành trình ngoài làng',summary:'Naruto rèn luyện nhẫn thuật và tham gia hành trình tìm Hokage Đệ Ngũ.'},
+ {start:101,end:135,name:'Nhiệm vụ giải cứu Sasuke',place:'Thung lũng Tận Cùng',summary:'Naruto và đồng đội cố gắng đưa Sasuke trở về.'},
+ {start:136,end:220,name:'Những chuyến hành trình cuối Naruto',place:'Nhiều địa điểm',summary:'Các nhiệm vụ anime mở rộng thế giới ninja trước thời kỳ Shippuden.'},
+ {start:221,end:252,name:'Giải cứu Kazekage',place:'Làng Cát',summary:'Naruto trở về sau thời gian huấn luyện và cùng đồng đội giải cứu Kazekage.'},
+ {start:253,end:289,name:'Cầu Tenchi và cuộc truy đuổi',place:'Hỏa Quốc',summary:'Đội Kakashi điều tra dấu vết Orochimaru và tìm kiếm Sasuke.'},
+ {start:290,end:310,name:'Những sự kiện xen kẽ',place:'Rừng và hồ',summary:'Các nhiệm vụ phụ và biến cố đan xen trong hành trình.'},
+ {start:311,end:342,name:'Hidan, Kakuzu và Itachi',place:'Nhiều địa điểm',summary:'Akatsuki trở thành mối đe dọa lớn; Sasuke tiến gần sự thật về Itachi.'},
+ {start:343,end:375,name:'Trận chiến anh em Uchiha',place:'Nơi ẩn náu Uchiha',summary:'Sasuke đối diện quá khứ và những bí mật của gia tộc.'},
+ {start:376,end:395,name:'Pain tấn công Làng Lá',place:'Làng Lá',summary:'Làng Lá đối mặt cuộc tấn công của Pain và câu hỏi về thù hận.'},
+ {start:396,end:450,name:'Hội nghị Ngũ Kage',place:'Thiết Quốc',summary:'Các làng ninja bước vào thời kỳ căng thẳng và chuẩn bị cho chiến tranh.'},
+ {start:451,end:479,name:'Đại chiến Ninja lần thứ tư',place:'Chiến trường liên minh',summary:'Liên minh Shinobi chiến đấu trong cuộc đại chiến.'},
+ {start:480,end:500,name:'Kết thúc Shippuden',place:'Thung lũng Tận Cùng',summary:'Những trận chiến cuối cùng khép lại hành trình chính của Naruto Shippuden.'}
+];
+function episodeArc(n){return EPISODE_ARCS.find(a=>n>=a.start&&n<=a.end)||EPISODE_ARCS[14];}
 function episodeLabel(n){return n<=220?'NARUTO':'NARUTO SHIPPUDEN';}
 function episodeSummary(n){const a=episodeArc(n);return {arc:a,title:`Tập ${n} · ${a.name}`,desc:a.summary,place:a.place};}
 function saveEpisode(){save.episodeNumber=episodeNumber;safeSave();}
 function nextEpisode(delta){episodeNumber=clamp(episodeNumber+delta,1,720);saveEpisode();playSfx('page');}
-function playSfx(kind){if(!sfxOn)return;try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.value=kind==='page'?520:kind==='select'?740:260;g.gain.setValueAtTime(.045,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.16);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.17);}catch(e){}}
-function toggleMusic(){musicOn=!musicOn;if(musicOn){try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();audioCtx.resume();startOriginalMusic();}catch(e){musicOn=false;}}else{if(musicTimer)clearInterval(musicTimer);musicTimer=null;} }
+function playSfx(kind){if(!sfxOn)return;try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.value=kind==='page'?520:kind==='select'?740:kind==='success'?880:260;g.gain.setValueAtTime(.045,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.16);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.17);}catch(e){}}
+function toggleMusic(){musicOn=!musicOn;if(musicOn){try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();audioCtx.resume();startOriginalMusic();}catch(e){musicOn=false;}}else{if(musicTimer)clearInterval(musicTimer);musicTimer=null;}}
 function startOriginalMusic(){if(musicTimer)clearInterval(musicTimer);let step=0;const notes=[196,220,261.63,293.66,261.63,220,174.61,196];musicTimer=setInterval(()=>{if(!musicOn||!audioCtx)return;try{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=notes[step++%notes.length];g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.linearRampToValueAtTime(.025,audioCtx.currentTime+.08);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+1.05);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+1.1);}catch(e){}},650);}
-function drawEpisodeScreen(){
- if(startScreen){
-  rect(0,0,W,H,'#101d2b');
-  const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#294e65');g.addColorStop(.55,'#17283a');g.addColorStop(1,'#101521');rect(0,0,W,H,g);
-  for(let i=0;i<35;i++){const x=(i*113+clock*10)%W,y=(i*67)%H;ctx.fillStyle='#ffffff18';ctx.beginPath();ctx.arc(x,y,1+i%3,0,TAU);ctx.fill();}
-  text('NARUTO',W/2,150,24,'#f3bd71','center');text('THE NINJA CHRONICLES',W/2,215,42,'#fff','center');
-  text('HÀNH TRÌNH TỪ NARUTO ĐẾN SHIPPUDEN',W/2,260,16,'#bcd4e8','center');
-  rect(310,335,380,76,'#b56b32');ctx.strokeStyle='#ffe0a3';ctx.lineWidth=2;ctx.strokeRect(310,335,380,76);
-  text('NHẤN SPACE ĐỂ VÀO GAME',W/2,382,21,'#fff','center');
-  text('Sau đó chọn tập muốn bắt đầu · J nhập số tập · M bật/tắt nhạc',W/2,470,14,'#d1dfeb','center');
-  text('220 tập Naruto  ·  500 tập Naruto Shippuden',W/2,520,15,'#f3bd71','center');
-  text('Nhấp vào khung game một lần nếu bàn phím chưa nhận',W/2,610,12,'#8fa6bd','center');return;
- }
- if(episodeSelect){
-  rect(0,0,W,H,'#101d2b');const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#294e65');g.addColorStop(1,'#111925');rect(0,0,W,H,g);
-  text('CHỌN TẬP MUỐN CHƠI',W/2,95,30,'#fff','center');
-  rect(190,155,620,290,'#0c1725df');ctx.strokeStyle='#d4a45e';ctx.lineWidth=2;ctx.strokeRect(190,155,620,290);
-  text(`TẬP ${episodeNumber} / 720`,W/2,225,38,'#ffd58b','center');
-  text(episodeLabel(episodeNumber),W/2,270,21,'#fff','center');
-  const ep=episodeSummary(episodeNumber);text(ep.arc.name,W/2,320,18,'#9fd6ff','center');text('Bối cảnh: '+ep.place,W/2,355,15,'#d8e4ef','center');
-  text('← / → đổi tập   ·   ↑ / ↓ đổi 10 tập   ·   J nhập số tập',W/2,400,14,'#b8c8d9','center');
-  rect(330,485,340,65,'#b56b32');ctx.strokeStyle='#ffe0a3';ctx.strokeRect(330,485,340,65);text('SPACE — BẮT ĐẦU TẬP NÀY',W/2,525,17,'#fff','center');
-  text('ESC quay lại màn hình đầu',W/2,600,13,'#9db0c5','center');return;
- }
- const ep=episodeSummary(episodeNumber);rect(0,0,W,H,'#07101beF');
- const grad=ctx.createLinearGradient(0,0,W,H);grad.addColorStop(0,'#203d55');grad.addColorStop(.55,'#17283a');grad.addColorStop(1,'#101724');rect(0,0,W,H,grad);
- for(let i=0;i<22;i++){const x=(i*137+clock*8)%W,y=(i*71)%H;ctx.fillStyle='#ffffff12';ctx.beginPath();ctx.arc(x,y,1.5+(i%3),0,TAU);ctx.fill();}
- text('THE NINJA CHRONICLES',W/2,65,16,'#f3bd71','center');text(episodeLabel(episodeNumber),W/2,108,31,'#fff','center');
- rect(105,145,790,350,'#0c1725df');ctx.strokeStyle='#d4a45e';ctx.lineWidth=2;ctx.strokeRect(105,145,790,350);
- text(`TẬP ${episodeNumber} / 720`,145,185,16,'#ffd58b');text(ep.title,145,235,25,'#fff');text('BỐI CẢNH: '+ep.place,145,278,14,'#9fd6ff');
- wrapText(ep.desc,145,325,700,23,16,'#e4ebf4');const arc=ep.arc;text('GIAI ĐOẠN CỐT TRUYỆN',145,415,11,'#ffd58b');text(arc.name,145,443,17,'#fff');
- rect(145,465,710,8,'#34465a');rect(145,465,710*(episodeNumber/720),8,'#d99b4c');
- text('← TẬP TRƯỚC',145,545,13,'#b8c8d9');text('SPACE / →  TẬP TIẾP THEO',W/2,545,14,'#ffd58b','center');text('J: chọn tập    M: '+(musicOn?'tắt nhạc':'bật nhạc')+'    S: '+(sfxOn?'tắt hiệu ứng':'bật hiệu ứng'),W/2,590,13,'#b8c8d9','center');
- text('Tiến trình tự lưu · Chế độ kể chuyện, không có quái tự tấn công',W/2,625,11,'#8296ac','center');
-}
-function wrapText(str,x,y,maxWidth,lineHeight,fontSize,color){ctx.font=`${fontSize}px Arial`;ctx.fillStyle=color;const words=str.split(' ');let line='',yy=y;for(const w of words){const test=line+w+' ';if(ctx.measureText(test).width>maxWidth&&line){ctx.fillText(line,x,yy);line=w+' ';yy+=lineHeight;}else line=test;}ctx.fillText(line,x,yy);}
-const episodeBaseRender=render;render=function(){if(episodeMode){drawEpisodeScreen();return;}episodeBaseRender();};
-const episodeBaseUpdate=update;update=function(dt){if(episodeMode){clock+=dt;return;}episodeBaseUpdate(dt);};
-const episodeBaseKeyDown=keyDown;
-function chooseEpisodePrompt(){const n=prompt('Nhập số tập muốn chơi (1–720):',String(episodeNumber));if(n!==null&&/^\d+$/.test(n)){episodeNumber=clamp(Number(n),1,720);saveEpisode();playSfx('select');}}
-keyDown=function(e){const k=e.key.toLowerCase();if(episodeMode){
- if(startScreen){if(k===' '||k==='enter'){startScreen=false;episodeSelect=true;playSfx('select');}else if(k==='m'){toggleMusic();}e.preventDefault();return;}
- if(episodeSelect){if(k===' '||k==='enter'){episodeSelect=false;startScreen=false;saveEpisode();playSfx('page');}else if(k==='arrowright'){episodeNumber=clamp(episodeNumber+1,1,720);saveEpisode();}else if(k==='arrowleft'){episodeNumber=clamp(episodeNumber-1,1,720);saveEpisode();}else if(k==='arrowup'){episodeNumber=clamp(episodeNumber+10,1,720);saveEpisode();}else if(k==='arrowdown'){episodeNumber=clamp(episodeNumber-10,1,720);saveEpisode();}else if(k==='j'){chooseEpisodePrompt();}else if(k==='escape'){episodeSelect=false;startScreen=true;}else if(k==='m'){toggleMusic();}e.preventDefault();return;}
- if(k===' '||k==='enter'||k==='arrowright'){nextEpisode(1);}else if(k==='arrowleft'||k==='backspace'){nextEpisode(-1);}else if(k==='j'){chooseEpisodePrompt();}else if(k==='m'){toggleMusic();}else if(k==='s'){sfxOn=!sfxOn;playSfx('select');}else if(k==='escape'){episodeSelect=true;}e.preventDefault();return;}episodeBaseKeyDown(e);};
-canvas.addEventListener('pointerdown',()=>canvas.focus());
-canvas.addEventListener('click',e=>{if(!episodeMode)return;const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;if(startScreen){startScreen=false;episodeSelect=true;playSfx('select');return;}if(episodeSelect){if(y>465&&y<560){episodeSelect=false;saveEpisode();playSfx('page');}else if(x<350)episodeNumber=clamp(episodeNumber-1,1,720);else if(x>650)episodeNumber=clamp(episodeNumber+1,1,720);saveEpisode();return;}if(y>510&&y<570){nextEpisode(1);}else if(x<300&&y>500){nextEpisode(-1);}});
 
+let episodePlaying=false,episodeDone=false,episodeStep=0,episodeDialog=false,episodeDialogText='',episodeActionLock=0;
+let episodeItems=[],episodePatrol=[],episodeNpc={x:760,y:350,name:'Kakashi'},episodePortal={x:880,y:520},episodeDelivered=false;
+let episodePlayer={x:150,y:440};
+const EP_TASK_TEMPLATES=[
+ {name:'Gặp người giao nhiệm vụ',hint:'Tìm nhân vật có vòng sáng và nhấn E khi đứng gần.',kind:'talk',count:1},
+ {name:'Điều tra dấu vết',hint:'Đi qua khu vực và chạm vào các dấu vết phát sáng.',kind:'clue',count:3},
+ {name:'Thu thập cuộn thư',hint:'Di chuyển đến các cuộn thư phát sáng để thu thập.',kind:'scroll',count:3},
+ {name:'Luyện tập điều khiển chakra',hint:'Đến bãi tập có vòng sáng, sau đó nhấn SPACE đủ số lần.',kind:'train',count:3},
+ {name:'Đến điểm hẹn',hint:'Đi đến cổng nhiệm vụ ở phía bên phải bản đồ.',kind:'reach',count:1},
+ {name:'Tuần tra khu vực',hint:'Đi qua lần lượt các cột mốc phát sáng trong khu vực.',kind:'patrol',count:3},
+ {name:'Báo cáo kết quả',hint:'Thu thập các tài liệu, sau đó quay lại gặp đồng đội.',kind:'deliver',count:3},
+ {name:'Kiểm tra kỹ năng',hint:'Đến bãi tập và hoàn thành chuỗi thao tác luyện tập.',kind:'practice',count:4},
+ {name:'Tìm vật chứng',hint:'Tìm những vật chứng rải rác trên bản đồ.',kind:'clue',count:4},
+ {name:'Hỗ trợ đồng đội',hint:'Tìm đồng đội được đánh dấu và tương tác để hoàn thành hỗ trợ.',kind:'talk',count:1},
+ {name:'Thu hồi hồ sơ mật',hint:'Thu hồi các hồ sơ phát sáng trong khu vực.',kind:'scroll',count:4},
+ {name:'Vượt qua đường tuần tra',hint:'Đi đến các cột mốc theo thứ tự để mở đường.',kind:'patrol',count:4}
+];
+// 720 lựa chọn tập có dữ liệu nhiệm vụ xác định riêng theo số tập, không dùng một vòng lặp 5 nhiệm vụ.
+function episodeTaskFor(n){
+ const idx=(n*7+Math.floor(n/11)*3+Math.floor(n/37))%EP_TASK_TEMPLATES.length;
+ const base=EP_TASK_TEMPLATES[idx];
+ return {...base,episode:n,count:base.count+(n%4===0?1:0),variant:Math.floor((n-1)/EP_TASK_TEMPLATES.length)+1};
+}
+let episodeTask=EP_TASKS[0];
+function beginEpisode(){
+ episodePlaying=true;episodeDone=false;episodeStep=0;episodeDialog=false;episodePlayer={x:130,y:450};player.x=130;player.y=450;
+ const ep=episodeSummary(episodeNumber);episodeTask=episodeTaskFor(episodeNumber);
+ episodeNpc={x:episodeTask.kind==='talk'?760:episodeTask.kind==='deliver'?850:500,y:350,name:episodeNumber<=220?'Đồng đội':'Đồng minh'};
+ episodePortal={x:900,y:510};episodeItems=[];episodePatrol=[];episodeDelivered=false;
+ if(['clue','scroll','deliver'].includes(episodeTask.kind)){
+  for(let i=0;i<episodeTask.count;i++)episodeItems.push({x:230+(i%4)*210,y:245+Math.floor(i/4)*170+(i%2)*35,got:false,type:episodeTask.kind});
+ }
+ if(episodeTask.kind==='patrol'){
+  for(let i=0;i<episodeTask.count;i++)episodePatrol.push({x:220+i*(650/Math.max(1,episodeTask.count-1)),y:i%2?260:475,got:false});
+ }
+ episodeActionLock=0;saveEpisode();playSfx('select');
+ episodeDialogText=`TẬP ${episodeNumber}: ${ep.arc.name}. ${ep.desc} Mục tiêu riêng của màn này: ${episodeTask.name}.`;
+ episodeDialog=true;
+}
+function episodeComplete(){episodeDone=true;episodeDialog=true;save.completedEpisodes=Array.isArray(save.completedEpisodes)?save.completedEpisodes:[];if(!save.completedEpisodes.includes(episodeNumber))save.completedEpisodes.push(episodeNumber);episodeDialogText=`Hoàn thành nhiệm vụ của tập ${episodeNumber}! Tiến trình đã được lưu. Nhấn SPACE để sang tập tiếp theo hoặc ESC để chọn tập khác.`;playSfx('success');saveEpisode();}
+function episodeInteract(){
+ if(!episodePlaying)return;
+ if(episodeDialog){episodeDialog=false;return;}
+ if(episodeDone){nextEpisode(1);beginEpisode();return;}
+ if(episodeActionLock>0)return;
+ const t=episodeTask.kind,nearNpc=Math.hypot(episodePlayer.x-episodeNpc.x,episodePlayer.y-episodeNpc.y)<95;
+ if((t==='talk'||t==='deliver')&&nearNpc){
+  if(t==='deliver'&&episodeStep<episodeTask.count){notify('Bạn chưa thu thập đủ tài liệu!');return;}
+  episodeStep=episodeTask.count;episodeDialog=true;episodeDialogText='Đồng đội: Tốt lắm! Báo cáo đã được tiếp nhận. Chúng ta có thể tiếp tục hành trình.';playSfx('select');episodeComplete();
+ }else if((t==='train'||t==='practice')&&Math.hypot(episodePlayer.x-episodeNpc.x,episodePlayer.y-episodeNpc.y)<135){
+  episodeStep++;episodeActionLock=.25;playSfx('select');if(episodeStep>=episodeTask.count)episodeComplete();
+ }else if(t==='reach'&&Math.hypot(episodePlayer.x-episodePortal.x,episodePlayer.y-episodePortal.y)<100){episodeComplete();}
+ else if(t==='clue'||t==='scroll'||t==='deliver'){
+  const item=episodeItems.find(o=>!o.got&&Math.hypot(episodePlayer.x-o.x,episodePlayer.y-o.y)<58);
+  if(item){item.got=true;episodeStep++;playSfx('page');if(episodeStep>=episodeTask.count&&t!=='deliver')episodeComplete();}
+ }else if(t==='patrol'){
+  const point=episodePatrol[episodeStep];if(point&&Math.hypot(episodePlayer.x-point.x,episodePlayer.y-point.y)<65){point.got=true;episodeStep++;playSfx('page');if(episodeStep>=episodeTask.count)episodeComplete();}
+ }
+}
+function updateEpisode(dt){
+ if(!episodePlaying||episodeDialog||episodeDone)return;
+ const k=input.keys;let dx=(k.d||k.arrowright?1:0)-(k.a||k.arrowleft?1:0),dy=(k.s||k.arrowdown?1:0)-(k.w||k.arrowup?1:0),len=Math.hypot(dx,dy)||1;
+ episodePlayer.x=clamp(episodePlayer.x+dx/len*245*dt,45,W-45);episodePlayer.y=clamp(episodePlayer.y+dy/len*245*dt,160,H-55);
+ player.x=episodePlayer.x;player.y=episodePlayer.y;episodeActionLock=Math.max(0,episodeActionLock-dt);
+ if(episodeTask.kind==='reach'&&Math.hypot(episodePlayer.x-episodePortal.x,episodePlayer.y-episodePortal.y)<58)episodeComplete();
+ if(['clue','scroll','deliver'].includes(episodeTask.kind)){
+  for(const item of episodeItems){if(!item.got&&Math.hypot(episodePlayer.x-item.x,episodePlayer.y-item.y)<34){item.got=true;episodeStep++;playSfx('page');if(episodeStep>=episodeTask.count&&episodeTask.kind!=='deliver'){episodeComplete();break;}}}
+ }
+ if(episodeTask.kind==='patrol'){
+  const point=episodePatrol[episodeStep];if(point&&Math.hypot(episodePlayer.x-point.x,episodePlayer.y-point.y)<42){point.got=true;episodeStep++;playSfx('page');if(episodeStep>=episodeTask.count)episodeComplete();}
+ }
+}
+function drawEpisodeScene(){
+ const ep=episodeSummary(episodeNumber),t=episodeTask;
+ const arc=ep.arc;const palettes=[['#213e55','#3b604d','#172c2a','#55764b','#294d3e','#345a45'],['#284b69','#46718a','#1d3448','#6b8790','#31576d','#3c6b7c'],['#6c5137','#b18a54','#3c3025','#b99a68','#765737','#96734b'],['#263b59','#536b83','#17283c','#879bb0','#344d68','#45617c'],['#392b42','#71506a','#241b31','#684b56','#49344d','#61445d'],['#182c45','#435c76','#111d30','#52677b','#263c55','#354f6a']];const pal=palettes[Math.min(5,Math.floor((episodeNumber-1)/120))];const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,pal[0]);g.addColorStop(.55,pal[1]);g.addColorStop(1,pal[2]);rect(0,0,W,H,g);
+ // Phong cảnh thay đổi theo từng chặng truyện: rừng, bờ biển, núi, làng cát, chiến trường.
+ for(let i=0;i<9;i++){const x=i*135-25;ctx.fillStyle=i%2?pal[4]:pal[5];ctx.beginPath();ctx.moveTo(x,300);ctx.lineTo(x+65,120+(i%3)*35);ctx.lineTo(x+130,300);ctx.fill();}
+ rect(0,300,W,350,pal[3]);for(let i=0;i<34;i++){ctx.fillStyle='#e8f2ff18';ctx.fillRect((i*83)%W,320+(i%5)*61,2,18);}
+ // đường mòn
+ ctx.strokeStyle='#b39a6b';ctx.lineWidth=95;ctx.beginPath();ctx.moveTo(0,500);ctx.bezierCurveTo(280,420,620,590,1000,470);ctx.stroke();
+ // cổng / điểm tương tác
+ if(['reach','talk','deliver','train','practice'].includes(episodeTask.kind)){ctx.fillStyle='#e6b65b';ctx.shadowColor='#ffd56a';ctx.shadowBlur=22;ctx.beginPath();ctx.arc(episodeTask.kind==='reach'?episodePortal.x:episodeNpc.x,episodeTask.kind==='reach'?episodePortal.y:episodeNpc.y-28,24+Math.sin(clock*4)*4,0,TAU);ctx.fill();ctx.shadowBlur=0;}
+ // NPC
+ drawNinja(episodeNpc.x,episodeNpc.y,'#8fc8ef',1,1);text(episodeNpc.name,episodeNpc.x,episodeNpc.y-42,13,'#fff','center');
+ for(const it of episodeItems){if(it.got)continue;ctx.save();ctx.translate(it.x,it.y);ctx.rotate(clock*1.2);ctx.fillStyle=it.type==='clue'?'#7df4ff':'#f2d27a';ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=18;ctx.fillRect(-12,-12,24,24);ctx.restore();}
+ for(let i=0;i<episodePatrol.length;i++){const pt=episodePatrol[i];if(pt.got)continue;ctx.beginPath();ctx.arc(pt.x,pt.y,18+Math.sin(clock*4)*3,0,TAU);ctx.strokeStyle='#8cecff';ctx.lineWidth=4;ctx.stroke();text(String(i+1),pt.x,pt.y+5,14,'#fff','center');}
+ drawNinja(episodePlayer.x,episodePlayer.y,'#f39b48',1,1);
+ // HUD
+ rect(18,16,964,104,'#071321d9');text(`${episodeLabel(episodeNumber)}  ·  TẬP ${episodeNumber}/720`,38,45,17,'#ffd58b');text(ep.arc.name,38,72,16,'#fff');text('Địa điểm: '+ep.place,38,96,13,'#9fd6ff');
+ rect(18,565,964,68,'#071321e8');text('NHIỆM VỤ: '+t.name,38,592,17,'#ffe1a0');text(t.hint,38,616,13,'#dce8f2');
+ rect(855,25,108,36,'#263d51');text(`TIẾN ĐỘ ${episodeStep}/${t.count}`,909,48,12,'#fff','center');
+ if(episodeDialog||episodeDone){rect(115,185,770,260,'#071321f2');ctx.strokeStyle='#e9c17c';ctx.lineWidth=2;ctx.strokeRect(115,185,770,260);text(episodeDone?'HOÀN THÀNH TẬP CHƠI':'ĐỐI THOẠI / NHIỆM VỤ',W/2,225,20,'#ffd58b','center');wrapText(episodeDialogText,160,275,680,27,17,'#fff');rect(340,375,320,48,'#a65d2b');text(episodeDone?'SPACE — TẬP KẾ TIẾP':'SPACE / E — TIẾP TỤC',W/2,405,16,'#fff','center');}
+ text('WASD / ←↑↓→ di chuyển  ·  E tương tác  ·  SPACE hành động / tiếp tục  ·  ESC chọn tập',W/2,650,12,'#dbe6ee','center');
+}
+function drawEpisodeScreen(){
+ if(startScreen){rect(0,0,W,H,'#101d2b');const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#294e65');g.addColorStop(.55,'#17283a');g.addColorStop(1,'#101521');rect(0,0,W,H,g);for(let i=0;i<35;i++){const x=(i*113+clock*10)%W,y=(i*67)%H;ctx.fillStyle='#ffffff18';ctx.beginPath();ctx.arc(x,y,1+i%3,0,TAU);ctx.fill();}text('NARUTO',W/2,150,24,'#f3bd71','center');text('THE NINJA CHRONICLES',W/2,215,42,'#fff','center');text('HÀNH TRÌNH PHIÊU LƯU THEO TỪNG TẬP',W/2,260,16,'#bcd4e8','center');rect(310,335,380,76,'#b56b32');ctx.strokeStyle='#ffe0a3';ctx.lineWidth=2;ctx.strokeRect(310,335,380,76);text('NHẤN SPACE ĐỂ VÀO GAME',W/2,382,21,'#fff','center');text('220 tập Naruto · 500 tập Naruto Shippuden',W/2,470,15,'#f3bd71','center');text('WASD di chuyển · E tương tác · SPACE hành động',W/2,520,14,'#d1dfeb','center');return;}
+ if(episodeSelect){rect(0,0,W,H,'#101d2b');const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#294e65');g.addColorStop(1,'#111925');rect(0,0,W,H,g);text('CHỌN TẬP MUỐN CHƠI',W/2,95,30,'#fff','center');rect(190,145,620,320,'#0c1725df');ctx.strokeStyle='#d4a45e';ctx.lineWidth=2;ctx.strokeRect(190,145,620,320);text(`TẬP ${episodeNumber} / 720`,W/2,210,38,'#ffd58b','center');text(episodeLabel(episodeNumber),W/2,255,21,'#fff','center');const ep=episodeSummary(episodeNumber);text(ep.arc.name,W/2,305,18,'#9fd6ff','center');text('Bối cảnh: '+ep.place,W/2,340,15,'#d8e4ef','center');const task=episodeTaskFor(episodeNumber);text('Nhiệm vụ: '+task.name,W/2,370,14,'#ffe1a0','center');text('Đã hoàn thành: '+(Array.isArray(save.completedEpisodes)?save.completedEpisodes.length:0)+'/720',W/2,405,13,'#9fd6ff','center');text('← / → đổi tập  ·  ↑ / ↓ đổi 10 tập  ·  J nhập số tập',W/2,390,14,'#b8c8d9','center');rect(330,415,340,48,'#b56b32');ctx.strokeStyle='#ffe0a3';ctx.strokeRect(330,415,340,48);text('SPACE — CHƠI TẬP NÀY',W/2,445,17,'#fff','center');text('ESC quay lại màn hình đầu  ·  M bật/tắt nhạc',W/2,540,13,'#9db0c5','center');return;}
+ drawEpisodeScene();
+}
+const episodeBaseRender=render;render=function(){if(episodeMode){drawEpisodeScreen();return;}episodeBaseRender();};
+const episodeBaseUpdate=update;update=function(dt){if(episodeMode){clock+=dt;updateEpisode(dt);return;}episodeBaseUpdate(dt);};
+function chooseEpisodePrompt(){const n=prompt('Nhập số tập muốn chơi (1–720):',String(episodeNumber));if(n!==null&&/^\d+$/.test(n)){episodeNumber=clamp(Number(n),1,720);saveEpisode();playSfx('select');}}
+function episodeKeyHandler(e){if(!episodeMode)return;const k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(startScreen){if(k===' '||k==='enter'){startScreen=false;episodeSelect=true;playSfx('select');}else if(k==='m')toggleMusic();e.stopImmediatePropagation();return;}if(episodeSelect){if(k===' '||k==='enter'){episodeSelect=false;beginEpisode();}else if(k==='arrowright')nextEpisode(1);else if(k==='arrowleft')nextEpisode(-1);else if(k==='arrowup'){episodeNumber=clamp(episodeNumber+10,1,720);saveEpisode();}else if(k==='arrowdown'){episodeNumber=clamp(episodeNumber-10,1,720);saveEpisode();}else if(k==='j')chooseEpisodePrompt();else if(k==='escape'){episodeSelect=false;startScreen=true;}else if(k==='m')toggleMusic();e.stopImmediatePropagation();return;}
+ if(k==='escape'){episodePlaying=false;episodeSelect=true;episodeDialog=false;}else if(k===' '||k==='enter'){episodeInteract();}else if(k==='e'){episodeInteract();}else if(k==='j'){episodePlaying=false;episodeSelect=true;}else if(k==='m')toggleMusic();else if(k==='g'){sfxOn=!sfxOn;playSfx('select');}else if(k==='arrowright'||k==='arrowleft'||k==='arrowup'||k==='arrowdown'||k==='w'||k==='a'||k==='s'||k==='d'){input.keys[k]=true;}e.stopImmediatePropagation();}
+function episodeKeyUpHandler(e){const k=e.key.toLowerCase();input.keys[k]=false;}
+window.addEventListener('keydown',episodeKeyHandler,true);window.addEventListener('keyup',episodeKeyUpHandler,true);
+canvas.addEventListener('pointerdown',()=>canvas.focus());
+canvas.addEventListener('click',e=>{if(!episodeMode)return;const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;if(startScreen){startScreen=false;episodeSelect=true;playSfx('select');return;}if(episodeSelect){if(y>425&&y<495){beginEpisode();}else if(x<350)nextEpisode(-1);else if(x>650)nextEpisode(1);return;}episodePlayer.x=x;episodePlayer.y=y;if(episodeDialog||episodeDone)episodeInteract();else if(Math.hypot(episodePlayer.x-episodeNpc.x,episodePlayer.y-episodeNpc.y)<90)episodeInteract();});
 
 // ========================= KHỞI ĐỘNG =========================
 resetZone();
@@ -3207,6 +3272,6 @@ requestAnimationFrame(loop);
 """
 components.html(html,height=760,scrolling=False)
 st.markdown("### Chế độ kể chuyện theo tập")
-st.write("• Có 720 mốc tập theo thứ tự Naruto (1–220) và Shippuden (221–720). • Nhấn SPACE để vào game, chọn tập bằng phím mũi tên hoặc J để nhập số tập, rồi SPACE để bắt đầu. • Nhạc nền tổng hợp và hiệu ứng chuyển tập được tạo bằng Web Audio; M/S để bật tắt. • Tiến trình tập được tự lưu.")
-st.caption("Fan-made, không chính thức. Các mốc tập hiện là khung tiến trình theo số tập và arc; tiêu đề/tóm tắt chưa phải danh mục chính thức chính xác cho từng tập.")
+st.write("• Có 720 số tập để chọn, mỗi số tập được gán một nhiệm vụ xác định riêng, nhiều dạng mục tiêu: trò chuyện, điều tra, thu thập, luyện tập, tuần tra và đến điểm hẹn. • WASD di chuyển, E tương tác, SPACE hành động/tiếp tục. • Nhạc nền tổng hợp và hiệu ứng âm thanh Web Audio; M bật/tắt nhạc, G bật/tắt hiệu ứng. • Lưu danh sách tập đã hoàn thành.")
+st.caption("Fan-made, không chính thức. Nhiệm vụ được thiết kế để chơi theo từng số tập và bối cảnh các arc; đây chưa phải danh mục tiêu đề/tình tiết chính thức đầy đủ của cả 720 tập anime.")
 
