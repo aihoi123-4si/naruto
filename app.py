@@ -1,627 +1,3199 @@
 import streamlit as st
-import base64, os
+import streamlit.components.v1 as components
 
-st.set_page_config(page_title="Ninja Chakra Online", layout="wide")
-st.markdown("<h1 style='text-align:center;color:#ff8a2a;margin:0'>🥷 NINJA CHAKRA ONLINE ⚡</h1>", unsafe_allow_html=True)
-
-# ================= NHẠC NỀN =================
-# Đặt file nhạc (mp3/ogg/wav/m4a) cùng thư mục với file .py này (hoặc music/, assets/, static/)
-# hoặc tải lên ở ô bên dưới. Nếu không có file, game tự phát nhạc tổng hợp.
-AUDIO_MIME = {".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav",
-              ".m4a": "audio/mp4", ".aac": "audio/aac", ".flac": "audio/flac"}
-MAX_MB = 25
-
-def _find_music():
-    here = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
-    folders = [here, os.path.join(here, "music"), os.path.join(here, "assets"),
-               os.path.join(here, "static"), os.getcwd()]
-    found, seen = [], set()
-    for folder in folders:
-        if folder in seen or not os.path.isdir(folder):
-            continue
-        seen.add(folder)
-        for name in sorted(os.listdir(folder)):
-            if os.path.splitext(name)[1].lower() in AUDIO_MIME:
-                found.append(os.path.join(folder, name))
-    pref = ("ninja", "naruto", "theme", "music", "bgm", "nhac", "song")
-    found.sort(key=lambda p: (0 if any(k in os.path.basename(p).lower() for k in pref) else 1))
-    return found[0] if found else None
-
-@st.cache_data(show_spinner=False)
-def _file_to_uri(path, mtime):
-    ext = os.path.splitext(path)[1].lower()
-    with open(path, "rb") as f:
-        data = f.read()
-    return f"data:{AUDIO_MIME.get(ext, 'audio/mpeg')};base64," + base64.b64encode(data).decode()
-
-music_uri, music_label = "", "Chưa có file nhạc -> dùng nhạc tổng hợp dự phòng"
-with st.expander("🎵 Nhạc nền (bấm để tải file nhạc nếu muốn)"):
-    up = st.file_uploader("Chọn file nhạc", type=[e[1:] for e in AUDIO_MIME])
-    if up is not None:
-        if up.size > MAX_MB * 1024 * 1024:
-            st.warning(f"File lớn hơn {MAX_MB} MB, hãy chọn file nhỏ hơn.")
-        else:
-            ext = os.path.splitext(up.name)[1].lower()
-            music_uri = f"data:{AUDIO_MIME.get(ext, 'audio/mpeg')};base64," + base64.b64encode(up.getvalue()).decode()
-            music_label = f"Đang dùng file đã tải lên: {up.name}"
-    if not music_uri:
-        p = _find_music()
-        if p and os.path.getsize(p) <= MAX_MB * 1024 * 1024:
-            music_uri = _file_to_uri(p, os.path.getmtime(p))
-            music_label = f"Đang dùng file: {os.path.basename(p)}"
-    st.caption(music_label + "  •  Nhạc bắt đầu phát sau cú bấm chuột đầu tiên trong game.")
-
-game_code = r"""
-<!DOCTYPE html>
-<html><head><meta charset="utf-8">
+st.set_page_config(page_title="Ninja Chakra Online - Expanded", page_icon="🥷", layout="wide")
+st.markdown("""
 <style>
-html,body{margin:0;padding:0;background:#0b0f14;height:100%;overflow:hidden}
-#c{position:absolute;left:0;top:0;border-radius:10px;box-shadow:0 6px 30px rgba(0,0,0,.6);touch-action:none;user-select:none;cursor:crosshair}
-</style></head>
-<body><canvas id="c" width="900" height="600"></canvas>
-<script>
-"""
+.stApp{background:radial-gradient(circle at top,#26364b,#101722 65%);color:#f4f7fb}
+.block-container{max-width:1250px;padding-top:1rem;padding-bottom:1rem}
+h1{text-align:center;color:#ff9b42;text-shadow:0 3px 16px #d65b20}
+small,.stCaption{color:#b9c7d8}
+</style>
+""",unsafe_allow_html=True)
+st.markdown("# 🥷 NINJA CHAKRA ONLINE — EXPANDED EDITION")
+st.caption("Bản mở rộng dựa trên cấu trúc code bạn gửi: bản đồ 6 khu, quái/Boss, kiếm, nhẫn thuật, nhiệm vụ, NPC, shop, gacha, túi đồ và lưu tiến trình.")
+st.info("Điều khiển: WASD di chuyển · Chuột trái đánh · Z/X/C/V kỹ năng · Space né · E thuốc · F NPC · I túi đồ · J nhiệm vụ · M bản đồ · P tạm dừng · N vùng tiếp theo · H chọn nhân vật · F1–F4 đổi Naruto/Sasuke/Kakashi/Itachi · T biến thân Cửu Vĩ/Susanoo · Y đổi Sharingan/Mangekyou/Rinnegan · B gọi Boss Akatsuki.")
 
-JS_BASE = r"""
-const MUSIC_SRC="__MUSIC_SRC__";
-const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect){
-  CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Array.isArray(r)?(r[0]||0):(r||0);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();};
+html = r"""
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#0b111b;color:#eef5ff;font-family:Arial,sans-serif}
+#shell{max-width:1120px;margin:0 auto;padding:8px}#game{width:100%;height:auto;display:block;border:2px solid #d69b4a;border-radius:12px;background:#172b25;touch-action:none;cursor:crosshair}
+#help{padding:9px;text-align:center;color:#b9c7d8;font-size:12px;line-height:1.7}
+</style></head><body><div id="shell"><canvas id="game" width="1000" height="650"></canvas><div id="help">WASD di chuyển · Click đánh · Z/X/C/V kỹ năng · Space né · E thuốc · I túi đồ · J nhiệm vụ · M bản đồ · P tạm dừng · N khu tiếp theo</div></div><script>
+
+(()=>{
+
+'use strict';
+
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+
+const W=canvas.width,H=canvas.height,TAU=Math.PI*2;
+
+const STORE_KEY='ninja_chakra_expanded_v2';
+
+const input={
+
+keys:Object.create(null),mouse:{
+
+x:W/2,y:H/2,down:false}
+
 }
-const cv=document.getElementById('c'); const ctx=cv.getContext('2d');
-const W=900,H=600;
-let isMuted=store.get('nrpg_muted')==='1', sfxOn=store.get('nrpg_sfx')!=='0';
 
-// ---------- Âm thanh ----------
-const AC=window.AudioContext||window.webkitAudioContext; let au=null;
-function initAudio(){ try{ if(!au&&AC) au=new AC(); if(au&&au.state==='suspended') au.resume(); }catch(e){ au=null; } }
-function tone(type,f1,f2,dur,vol,delay){
-  if(!sfxOn) return; initAudio(); if(!au) return; const t=au.currentTime+(delay||0);
-  const o=au.createOscillator(), g=au.createGain(); o.type=type; o.frequency.setValueAtTime(f1,t);
-  if(f2!==f1) o.frequency.exponentialRampToValueAtTime(Math.max(20,f2),t+dur);
-  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g); g.connect(au.destination); o.start(t); o.stop(t+dur+.02);
+;
+
+let lastTime=0,paused=false,gameOver=false,screen='game',toastText='',toastTime=0,shake=0,clock=0;
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+const rand=(a,b)=>a+Math.random()*(b-a);
+
+const irand=(a,b)=>Math.floor(rand(a,b+1));
+
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
+
+const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+
+const choose=a=>a[Math.floor(Math.random()*a.length)];
+
+const fmt=n=>Math.floor(n).toLocaleString('vi-VN');
+
+function notify(t){
+
+toastText=t;
+
+toastTime=2.6;
+
 }
-const SFXF={
-  swing:()=>tone('sawtooth',420,180,.09,.07), hit:()=>tone('square',220,90,.07,.09), crit:()=>{tone('square',500,200,.1,.1);tone('triangle',900,400,.1,.08);},
-  skill:()=>{tone('sawtooth',300,700,.18,.1);tone('triangle',600,200,.2,.07);}, boom:()=>{tone('sawtooth',150,35,.45,.22);},
-  zap:()=>tone('square',1100,300,.12,.08), heal:()=>{tone('sine',500,800,.2,.12);tone('sine',800,1100,.2,.1,.12);},
-  level:()=>[523,659,784,1047,1319].forEach((f,i)=>tone('triangle',f,f,.22,.15,i*.1)), loot:()=>{tone('sine',900,1400,.12,.14);tone('sine',1200,1800,.14,.12,.1);},
-  rare:()=>[784,988,1175,1568,1976].forEach((f,i)=>tone('triangle',f,f,.3,.17,i*.12)), boss:()=>{tone('sawtooth',90,50,1.1,.25);tone('square',70,40,1.1,.15,.2);},
-  hurt:()=>tone('sawtooth',160,70,.15,.12), dash:()=>tone('triangle',700,200,.14,.08), ui:()=>tone('square',700,900,.05,.05), die:()=>[330,262,196,131].forEach((f,i)=>tone('sawtooth',f,f*.9,.35,.15,i*.2)),
-  coin:()=>tone('square',988,1318,.08,.07), buy:()=>{tone('square',700,900,.06,.07);tone('square',900,1200,.08,.07,.07);}, bad:()=>tone('square',150,110,.12,.09)
-};
-function snd(n){ try{ SFXF[n](); }catch(e){} }
 
-// ---------- Nhạc nền ----------
-let useSynth=!MUSIC_SRC||MUSIC_SRC.indexOf('__MUSIC')===0, musicOn=false, synthTimer=null, mstep=0;
-const bgm=new Audio();
-if(!useSynth){ bgm.src=MUSIC_SRC; bgm.loop=true; bgm.volume=.55; bgm.addEventListener('error',()=>{ useSynth=true; if(musicOn&&!isMuted) startSynth(); }); }
-const MEL=[330,0,392,440,0,494,440,392,330,0,294,330,0,262,0,0,330,0,392,440,0,523,494,440,392,0,330,294,262,0,0,0], BAS=[82,82,98,98,73,73,82,82];
-function nt(type,f,d,v,t){ const o=au.createOscillator(), g=au.createGain(); o.type=type; o.frequency.value=f; g.gain.setValueAtTime(v,t); g.gain.linearRampToValueAtTime(.0001,t+d); o.connect(g); g.connect(au.destination); o.start(t); o.stop(t+d); }
-function startSynth(){
-  if(synthTimer) return; initAudio(); if(!au) return;
-  synthTimer=setInterval(()=>{ if(isMuted||PAUSED) return; const t=au.currentTime, f=MEL[mstep%32]*(boss?1.12:1);
-    if(f) nt('square',f,.22,.025,t); if(mstep%2===0) nt('triangle',BAS[(mstep>>1)%8]*(boss?1.2:1),.4,.06,t); if(boss&&mstep%4===0) nt('sawtooth',55,.2,.03,t); mstep++; },230);
+function safeSave(){
+
+try{
+
+localStorage.setItem(STORE_KEY,JSON.stringify(save));
+
 }
-function stopSynth(){ if(synthTimer){ clearInterval(synthTimer); synthTimer=null; } }
-function playMusic(){ if(isMuted) return; if(useSynth){ startSynth(); return; } try{ const p=bgm.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
-function pauseMusic(){ stopSynth(); try{ bgm.pause(); }catch(e){} }
-function toggleMusic(){ isMuted=!isMuted; store.set('nrpg_muted',isMuted?'1':'0'); if(isMuted) pauseMusic(); else playMusic(); }
-function toggleSfx(){ sfxOn=!sfxOn; store.set('nrpg_sfx',sfxOn?'1':'0'); }
 
-// ---------- Tiện ích ----------
-const E_=(c,x,y,rx,ry,f,s,r,lw)=>{c.beginPath();c.ellipse(x,y,rx,ry,r||0,0,7);if(f){c.fillStyle=f;c.fill();}if(s){c.strokeStyle=s;c.lineWidth=lw||2;c.stroke();}};
-const C_=(c,x,y,r,f,s,lw)=>{c.beginPath();c.arc(x,y,r,0,7);if(f){c.fillStyle=f;c.fill();}if(s){c.strokeStyle=s;c.lineWidth=lw||2;c.stroke();}};
-const L_=(c,x1,y1,x2,y2,w,col)=>{c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();};
-const R_=(c,x,y,w,h,r,f,s)=>{c.beginPath();c.roundRect(x,y,w,h,r);if(f){c.fillStyle=f;c.fill();}if(s){c.strokeStyle=s;c.lineWidth=2;c.stroke();}};
-const FFB='"Arial Black",Arial,sans-serif';
-function T(str,x,y,size,fill,align,stroke,lw,ff){ ctx.font='bold '+size+'px '+(ff||FFB); ctx.textAlign=align||'left'; ctx.lineJoin='round';
-  if(stroke){ ctx.lineWidth=lw||Math.max(3,size/6); ctx.strokeStyle=stroke; ctx.strokeText(str,x,y); } ctx.fillStyle=fill||'#fff'; ctx.fillText(str,x,y); }
-function rnd(a,b){ return a+Math.random()*(b-a); }
-function rint(a,b){ return Math.floor(rnd(a,b+1)); }
-function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
-function dist(ax,ay,bx,by){ return Math.hypot(ax-bx,ay-by); }
-function angDiff(a,b){ let d=a-b; while(d>Math.PI) d-=6.2832; while(d<-Math.PI) d+=6.2832; return d; }
-function fmt(n){ n=Math.floor(n); return n>=1e6?(n/1e6).toFixed(1)+'M':(n>=1e4?(n/1e3).toFixed(1)+'K':String(n)); }
-function wrapT(str,x,y,maxW,lh,size,col){
-  ctx.font='bold '+size+'px Arial'; const words=str.split(' '); let line='';
-  for(const w of words){ const t=line?line+' '+w:w; if(ctx.measureText(t).width>maxW&&line){ T(line,x,y,size,col,'left',null,0,'Arial'); y+=lh; line=w; } else line=t; }
-  if(line){ T(line,x,y,size,col,'left',null,0,'Arial'); y+=lh; } return y;
+catch(e){
+
 }
-function rng(seed){ let a=seed>>>0; return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
-let PAUSED=false, boss=null, ZBAN=null;
-"""
 
-JS_DATA = r"""
-// ================= DỮ LIỆU =================
-const RAR={common:{n:'Thường',col:'#c8d0d8',w:60,m:1},uncommon:{n:'Hiếm',col:'#5ad06a',w:25,m:1.15},rare:{n:'Quý',col:'#4aa8ff',w:11,m:1.35},legendary:{n:'Huyền Thoại',col:'#ffb020',w:3.5,m:1.6},mythical:{n:'Thần Thoại',col:'#ff4a8a',w:.5,m:2}};
-const WW=6000, WH=4000;
+}
+
+function loadSave(){
+
+try{
+
+return JSON.parse(localStorage.getItem(STORE_KEY)||'null')}
+
+catch(e){
+
+return null}
+
+}
+
+// ========================= DỮ LIỆU KHU VỰC =========================
 const ZONES=[
-  {id:0,n:'Làng Khởi Đầu',x:0,y:0,lv:[1,10],col:'#5aa84a',col2:'#4f9a42',mobs:['bandit','wolf'],boss:'bandit_chief',camp:[1000,1000],safe:300},
-  {id:1,n:'Rừng Bóng Tối',x:2000,y:0,lv:[10,30],col:'#2f5a3a',col2:'#285030',mobs:['shadow','spider'],boss:'fox_spirit',camp:[2300,500],safe:230},
-  {id:2,n:'Sa Mạc Cát Đỏ',x:4000,y:0,lv:[30,60],col:'#d8b46a',col2:'#cfa95e',mobs:['sand_nin','scorpion'],boss:'sand_colossus',camp:[4300,500],safe:230},
-  {id:3,n:'Núi Tuyết Băng',x:4000,y:2000,lv:[60,100],col:'#e6eef6',col2:'#d8e4f0',mobs:['ice_puppet','snow_wolf'],boss:'ice_queen',camp:[4300,2500],safe:230},
-  {id:4,n:'Đảo Núi Lửa',x:2000,y:2000,lv:[100,150],col:'#4a2a2a',col2:'#3e2222',mobs:['lava_beast','fire_nin'],boss:'lava_dragon',camp:[2300,2500],safe:230},
-  {id:5,n:'Cung Điện Mây',x:0,y:2000,lv:[150,200],col:'#b8c8f0',col2:'#aebfe8',mobs:['cloud_samurai','thunder_hawk'],boss:'sky_lord',camp:[400,2500],safe:230}
+{
+
+id:0,name:'Làng Khởi Đầu',short:'Làng Lá',level:[1,10],bg:'#527c49',ground:'#648e55',accent:'#b8d7a0',camp:{
+
+x:500,y:330}
+
+,mobs:['bandit','wolf'],boss:'bandit_chief',description:'Nơi bắt đầu hành trình ninja.'}
+
+,
+{
+
+id:1,name:'Rừng Bóng Tối',short:'Rừng Tử Thần',level:[10,30],bg:'#244c39',ground:'#315b42',accent:'#7ab879',camp:{
+
+x:1500,y:330}
+
+,mobs:['shadow','spider'],boss:'fox_spirit',description:'Khu rừng đầy nhện độc và ninja ẩn thân.'}
+
+,
+{
+
+id:2,name:'Sa Mạc Cát Đỏ',short:'Làng Cát',level:[30,60],bg:'#b68b4d',ground:'#c9a568',accent:'#f0d18b',camp:{
+
+x:2500,y:330}
+
+,mobs:['sand_nin','scorpion'],boss:'sand_colossus',description:'Vùng cát khắc nghiệt với bọ cạp và ninja cát.'}
+
+,
+{
+
+id:3,name:'Núi Tuyết Băng',short:'Núi Tuyết',level:[60,100],bg:'#9eb8ce',ground:'#c9d9e8',accent:'#ffffff',camp:{
+
+x:3500,y:330}
+
+,mobs:['ice_puppet','snow_wolf'],boss:'ice_queen',description:'Băng giá làm chậm mọi bước chân.'}
+
+,
+{
+
+id:4,name:'Đảo Núi Lửa',short:'Núi Lửa',level:[100,150],bg:'#4a2a2a',ground:'#63352c',accent:'#ff9a45',camp:{
+
+x:4500,y:330}
+
+,mobs:['lava_beast','fire_nin'],boss:'lava_dragon',description:'Dung nham nóng bỏng và quái thú lửa.'}
+
+,
+{
+
+id:5,name:'Cung Điện Mây',short:'Điện Mây',level:[150,200],bg:'#667da9',ground:'#8298c2',accent:'#e9efff',camp:{
+
+x:5500,y:330}
+
+,mobs:['cloud_samurai','thunder_hawk'],boss:'sky_lord',description:'Thử thách cuối cùng giữa tầng mây.'}
+
 ];
-function zoneAt(x,y){ const cx=clamp(Math.floor(x/2000),0,2), cy=clamp(Math.floor(y/2000),0,1); return cy===0?cx:(cx===2?3:(cx===1?4:5)); }
-const MOB={
-  bandit:{n:'Sơn Tặc',lvf:.15,spd:95,kind:'melee',rng:48,cd:1.5,r:16,draw:'hum',o:{top:'#6a4a2a',pants:'#3a2a1a',mask:'#8a2a2a',hair:'#2a1a10',wp:'club'}},
-  wolf:{n:'Sói Rừng',lvf:.55,spd:150,kind:'melee',rng:42,cd:1.1,r:16,draw:'beast',o:{col:'#8a8a94',col2:'#5a5a64',eye:'#ffd23f'}},
-  shadow:{n:'Ninja Bóng Đêm',lvf:.2,spd:110,kind:'ranged',rng:250,cd:2,r:16,draw:'hum',o:{top:'#2a2a3a',pants:'#1a1a24',mask:'#1a1a24',hair:'#111',wp:'kunai'}},
-  spider:{n:'Nhện Độc',lvf:.6,spd:130,kind:'melee',rng:44,cd:1.2,r:18,draw:'spider',o:{col:'#3a2a4a',col2:'#8a3aba'}},
-  sand_nin:{n:'Ninja Cát',lvf:.2,spd:105,kind:'ranged',rng:240,cd:1.9,r:16,draw:'hum',o:{top:'#c8a060',pants:'#8a6a3a',mask:'#a88040',hair:'#c05a2a',wp:'none'}},
-  scorpion:{n:'Bọ Cạp Cát',lvf:.6,spd:120,kind:'charger',rng:200,cd:2.2,r:20,draw:'spider',o:{col:'#a86a2a',col2:'#e8a03a'}},
-  ice_puppet:{n:'Con Rối Băng',lvf:.25,spd:85,kind:'melee',rng:52,cd:1.7,r:20,draw:'golem',o:{col:'#bfe4ff',col2:'#7ab8e8'}},
-  snow_wolf:{n:'Sói Tuyết',lvf:.65,spd:165,kind:'melee',rng:44,cd:1,r:17,draw:'beast',o:{col:'#f0f6ff',col2:'#b8c8e0',eye:'#4aa8ff'}},
-  lava_beast:{n:'Quái Dung Nham',lvf:.25,spd:95,kind:'ranged',rng:230,cd:2.1,r:22,draw:'golem',o:{col:'#6a2a1a',col2:'#ff6a1a'}},
-  fire_nin:{n:'Ninja Hỏa',lvf:.65,spd:115,kind:'ranged',rng:250,cd:1.8,r:16,draw:'hum',o:{top:'#8a1a1a',pants:'#3a0a0a',mask:'#3a0a0a',hair:'#ff6a1a',wp:'none'}},
-  cloud_samurai:{n:'Võ Sĩ Mây',lvf:.3,spd:125,kind:'melee',rng:56,cd:1.2,r:17,draw:'hum',o:{top:'#e8eefc',pants:'#6a7aa8',mask:'#ffffff',hair:'#cfd8f0',wp:'katana'}},
-  thunder_hawk:{n:'Diều Hâu Sấm',lvf:.7,spd:140,kind:'charger',rng:220,cd:2,r:18,draw:'bird',o:{col:'#ffe040',col2:'#6a5a20'}}
-};
-const BOSS={
-  bandit_chief:{n:'Thủ Lĩnh Sơn Tặc',zone:0,pos:[1500,450],r:40,draw:'hum',o:{top:'#5a3a1a',pants:'#2a1a0a',mask:'#aa2a2a',hair:'#1a1008',wp:'club'},moves:['slam','charge','summon'],drop:{sw:{katana:.35,twin:.2},jt:{fire:.35,wind:.25}}},
-  fox_spirit:{n:'Hồ Yêu Rừng Sâu',zone:1,pos:[3300,1400],r:46,draw:'fox',o:{col:'#ff9a30',col2:'#c05a10',eye:'#ff2a2a'},moves:['charge','fan','slam','nova'],drop:{sw:{flame:.3,chain:.3},jt:{lightning:.35,wood:.3}}},
-  sand_colossus:{n:'Sa Thần Khổng Lồ',zone:2,pos:[5000,1300],r:58,draw:'golem',o:{col:'#d8b46a',col2:'#a8743a'},moves:['slam','rain','nova','summon'],drop:{sw:{great:.3,thunder:.25},jt:{earth:.3,clone:.3}}},
-  ice_queen:{n:'Nữ Hoàng Băng Giá',zone:3,pos:[5000,3300],r:44,draw:'queen',o:{},moves:['beam','fan','nova','rain'],drop:{sw:{frost:.3},jt:{ice:.4,water:.4,sage:.12}}},
-  lava_dragon:{n:'Hỏa Long Núi Lửa',zone:4,pos:[3200,3300],r:62,draw:'dragon',o:{},moves:['charge','fan','slam','beam','rain'],drop:{sw:{dark:.12,windgod:.08},jt:{spiral:.12,darkeye:.06,sage:.15}}},
-  sky_lord:{n:'Thiên Tôn Mây',zone:5,pos:[1300,3200],r:50,draw:'lord',o:{},moves:['beam','rain','nova','fan','charge','summon'],drop:{sw:{windgod:.15,chakra:.06},jt:{fox:.04,darkeye:.1,sage:.22,spiral:.15}}}
-};
-const S=(n,k,cost,cd,dmg,o)=>Object.assign({n,k,cost,cd,dmg},o||{});
-const SK={
-  m_z:S('Quyền Chakra','dash',8,3,2,{dist:170,w:56,col:'#ffd23f'}),
-  m_x:S('Cước Phong','nova',14,5,2.4,{r:125,col:'#ffe28a',st:{knock:260}}),
-  m_c:S('Mưa Đấm','barrage',20,9,.8,{r:95,hits:8,col:'#ffb84a'}),
-  m_v:S('Bát Môn Độn','buff',34,26,0,{dur:12,dmgm:1.5,spdm:1.35,col:'#ff5a2a'}),
-  s_wave:S('Kiếm Khí','proj',12,3,2.2,{spd:540,r:22,life:.9,pierce:3,shape:'cres',sw:1}),
-  s_spin:S('Vòng Kiếm','nova',16,5,2.8,{r:112,sw:1,st:{knock:200}}),
-  s_dash:S('Phi Trảm','dash',14,4,2.6,{dist:210,w:62,sw:1}),
-  s_rain:S('Mưa Kiếm','rain',28,12,1.7,{n:9,r:160,delay:.35,sw:1}),
-  f_z:S('Hỏa Cầu','proj',14,2.5,2.4,{spd:440,r:17,life:1.3,col:'#ff7a1a',st:{burn:3},shape:'orb'}),
-  f_x:S('Hỏa Long','beam',26,7,3.4,{len:380,w:54,col:'#ff5a1a',st:{burn:4}}),
-  f_c:S('Biển Lửa','nova',32,11,3.2,{r:175,col:'#ff6a1a',st:{burn:4}}),
-  f_v:S('Đại Hỏa Cầu','aoe',58,24,8.5,{r:195,delay:.75,range:480,col:'#ff4a1a',st:{burn:5,knock:200}}),
-  a_z:S('Thủy Đạn','proj',14,2.4,2.3,{spd:470,r:16,life:1.2,col:'#4aa8ff',st:{slow:2.5},shape:'orb'}),
-  a_x:S('Sóng Nước','proj',28,8,3.4,{spd:380,r:46,life:1.1,col:'#58b8ff',pierce:9,st:{knock:240},shape:'wave'}),
-  a_c:S('Thủy Long','proj',30,12,4.2,{spd:340,r:26,life:2.2,col:'#3a98ee',homing:1,shape:'orb'}),
-  a_v:S('Ngục Thủy','aoe',58,25,7,{r:210,delay:.6,range:420,col:'#3aa0ff',st:{slow:4}}),
-  e_z:S('Đá Ném','proj',14,2.6,2.7,{spd:360,r:20,life:1.2,col:'#b08850',shape:'rock'}),
-  e_x:S('Gai Đất','lineaoe',26,8,2.5,{n:7,gap:46,r:46,delay:.12,col:'#a07840',st:{stun:1}}),
-  e_c:S('Tường Đất','shield',30,18,0,{dur:7,abs:.45,col:'#b08850'}),
-  e_v:S('Địa Chấn','nova',60,24,5.5,{r:230,col:'#a07840',st:{stun:2,knock:220}}),
-  w_z:S('Lưỡi Gió','proj',13,2.2,2.1,{spd:620,r:20,life:.9,col:'#bfffe0',pierce:4,shape:'cres'}),
-  w_x:S('Lốc Xoáy','tornado',30,10,1.3,{spd:130,r:70,life:3.2,pulse:.35,col:'#aaf0d0'}),
-  w_c:S('Cuồng Phong','cone',26,9,3,{r:215,ang:110,col:'#cfffe8',st:{knock:380}}),
-  w_v:S('Bão Tố','pull',60,24,6.5,{r:240,col:'#a0f0d0'}),
-  l_z:S('Lôi Tiễn','proj',16,2.2,2.5,{spd:760,r:14,life:.9,col:'#ffe040',st:{stun:.5},shape:'bolt'}),
-  l_x:S('Lôi Thiểm','dash',28,7,3.6,{dist:290,w:66,col:'#ffe040',st:{stun:1}}),
-  l_c:S('Sấm Rền','rain',34,13,2.6,{n:8,r:190,delay:.45,col:'#ffe860',st:{stun:1}}),
-  l_v:S('Lôi Long','beam',64,26,9.5,{len:560,w:86,col:'#fff080',st:{stun:2}}),
-  d_z:S('Dây Leo','proj',15,2.6,2.2,{spd:430,r:16,life:1.2,col:'#5ac05a',st:{root:2},shape:'orb'}),
-  d_x:S('Rừng Rậm','aoe',34,10,3.4,{r:155,delay:.5,range:420,col:'#4aa84a',st:{root:3}}),
-  d_c:S('Hồi Sinh Mộc','heal',40,20,0,{pct:.35,col:'#7aee7a'}),
-  d_v:S('Thần Mộc','aoe',62,26,7.5,{r:225,delay:.8,range:440,col:'#3a983a',st:{root:4}}),
-  i_z:S('Băng Tiễn','proj',14,2.3,2.5,{spd:520,r:14,life:1,col:'#9fe0ff',st:{slow:3},shape:'shard'}),
-  i_x:S('Băng Hàn','cone',30,9,3.2,{r:225,ang:100,col:'#bfeaff',st:{freeze:1.6}}),
-  i_c:S('Giáp Băng','shield',32,18,0,{dur:8,abs:.5,col:'#9fe0ff'}),
-  i_v:S('Bão Tuyết','aoe',64,26,7.2,{r:245,delay:.7,range:440,col:'#aee6ff',st:{freeze:2.5}}),
-  c_z:S('Phân Thân','summon',28,12,.8,{n:2,dur:10,col:'#d0d8ff'}),
-  c_x:S('Phân Thân Nổ','nova',32,9,3.8,{r:140,col:'#e0e8ff',st:{knock:240}}),
-  c_c:S('Hoán Đổi','tp',24,8,2.4,{range:380,r:110,col:'#d0d8ff'}),
-  c_v:S('Đại Quân Phân Thân','summon',70,28,1,{n:6,dur:13,col:'#d0d8ff'}),
-  r_z:S('Cầu Xoáy','nova',20,3.5,4.4,{r:105,col:'#4a9aff',st:{knock:300}}),
-  r_x:S('Cầu Xoáy Khổng Lồ','proj',40,9,6.8,{spd:330,r:40,life:1.2,col:'#3a8aff',aoeHit:90,shape:'orb'}),
-  r_c:S('Tứ Cầu Xoáy','proj',46,13,3.6,{spd:380,r:20,life:1.2,col:'#58aaff',n:4,spread:.35,shape:'orb'}),
-  r_v:S('Siêu Cầu Xoáy','aoe',90,28,16,{r:265,delay:.9,range:460,col:'#2a7aff',st:{knock:360}}),
-  g_z:S('Cú Đấm Tiên Nhân','dash',22,4,5,{dist:180,w:70,col:'#ffd070'}),
-  g_x:S('Bùn Lầy Tiên Thuật','aoe',40,10,5,{r:190,delay:.4,range:400,col:'#c0a050',st:{slow:4}}),
-  g_c:S('Tiên Hồi','heal',50,20,0,{pct:.5,col:'#ffe090'}),
-  g_v:S('Tiên Nhân Hóa','buff',80,30,0,{dur:16,dmgm:1.8,spdm:1.25,col:'#ffc050'}),
-  k_z:S('Hắc Hỏa','proj',20,2.6,4,{spd:430,r:20,life:1.4,col:'#9a1a5a',st:{burn:5},shape:'orb'}),
-  k_x:S('Không Gian Xoắn','pull',44,11,5,{r:270,col:'#8a2a6a'}),
-  k_c:S('Giáp Hư Vô','shield',40,20,0,{dur:9,abs:.7,col:'#aa2a6a'}),
-  k_v:S('Thiên Thạch','rain',88,28,9,{n:6,r:210,delay:.9,col:'#ff3a6a',st:{burn:4,knock:200}}),
-  x_z:S('Vuốt Hồ Ly','cone',24,3.2,5.5,{r:170,ang:120,col:'#ffa030',st:{knock:260}}),
-  x_x:S('Vĩ Thú Cầu','proj',54,10,12,{spd:360,r:44,life:1.4,col:'#ff9020',aoeHit:110,shape:'orb'}),
-  x_c:S('Tiếng Gầm','nova',50,13,6,{r:285,col:'#ffb040',st:{stun:2.2,knock:300}}),
-  x_v:S('Hóa Thú','buff',100,32,0,{dur:20,dmgm:2.2,spdm:1.35,col:'#ff8010'})
-};
-const JT={
-  fire:{n:'Hỏa Độn',rar:'common',col:'#ff6a1a',sk:['f_z','f_x','f_c','f_v'],desc:'Phun lửa thiêu đốt kẻ thù theo thời gian.'},
-  water:{n:'Thủy Độn',rar:'common',col:'#4aa8ff',sk:['a_z','a_x','a_c','a_v'],desc:'Điều khiển nước làm chậm và đẩy lùi địch.'},
-  earth:{n:'Thổ Độn',rar:'common',col:'#b08850',sk:['e_z','e_x','e_c','e_v'],desc:'Sức mạnh đất đá, choáng và phòng thủ vững.'},
-  wind:{n:'Phong Độn',rar:'common',col:'#8affc0',sk:['w_z','w_x','w_c','w_v'],desc:'Lưỡi gió xuyên thấu, lốc xoáy và bão.'},
-  lightning:{n:'Lôi Độn',rar:'uncommon',col:'#ffe040',sk:['l_z','l_x','l_c','l_v'],desc:'Tốc độ sấm sét làm choáng mục tiêu.'},
-  wood:{n:'Mộc Độn',rar:'uncommon',col:'#5ac05a',sk:['d_z','d_x','d_c','d_v'],desc:'Dây leo trói địch và hồi phục sinh lực.'},
-  ice:{n:'Băng Độn',rar:'uncommon',col:'#9fe0ff',sk:['i_z','i_x','i_c','i_v'],desc:'Đóng băng kẻ thù và tạo giáp băng.'},
-  clone:{n:'Ảnh Phân Thân',rar:'uncommon',col:'#c8d0ff',sk:['c_z','c_x','c_c','c_v'],desc:'Triệu hồi phân thân chiến đấu cùng bạn.'},
-  spiral:{n:'Cầu Xoáy Chakra',rar:'rare',col:'#3a8aff',sk:['r_z','r_x','r_c','r_v'],desc:'Quả cầu chakra xoáy tròn với sức công phá lớn.'},
-  sage:{n:'Tiên Thuật',rar:'rare',col:'#ffc050',sk:['g_z','g_x','g_c','g_v'],desc:'Hấp thụ năng lượng thiên nhiên, tăng sức mạnh.'},
-  darkeye:{n:'Nhãn Thuật Hắc Ám',rar:'legendary',col:'#c01a5a',sk:['k_z','k_x','k_c','k_v'],desc:'Ngọn lửa đen không tắt và thiên thạch.'},
-  fox:{n:'Cửu Vĩ Hồ Ly',rar:'mythical',col:'#ff8a20',sk:['x_z','x_x','x_c','x_v'],desc:'Chakra thú vương, sức mạnh hủy diệt.'}
-};
-Object.values(JT).forEach(j=>{ j.m=RAR[j.rar].m; });
-const SW={
-  kunai:{n:'Kunai Sắt',rar:'common',dmg:12,spd:3.2,rng:54,arc:100,col:'#cfd8e0',price:0,sk:['s_dash','s_wave'],desc:'Vũ khí khởi đầu của mọi ninja.'},
-  katana:{n:'Katana Thép',rar:'common',dmg:20,spd:2.6,rng:68,arc:110,col:'#e0e8f0',price:900,sk:['s_wave','s_spin'],desc:'Lưỡi kiếm sắc bén, cân bằng.'},
-  twin:{n:'Song Đao',rar:'uncommon',dmg:25,spd:3.5,rng:60,arc:130,col:'#bfe0ff',price:4200,sk:['s_dash','s_spin'],desc:'Hai lưỡi đao tốc độ cao.'},
-  chain:{n:'Kiếm Xích',rar:'uncommon',dmg:32,spd:2.4,rng:104,arc:90,col:'#d0d0e8',price:11000,sk:['s_wave','s_rain'],desc:'Tầm xa với xích sắt.'},
-  great:{n:'Đại Đao Sát Thần',rar:'rare',dmg:60,spd:1.6,rng:96,arc:150,col:'#ff8a8a',price:0,sk:['s_spin','s_wave'],fx:{stun:.4},desc:'Nặng nề nhưng làm choáng địch.'},
-  flame:{n:'Hỏa Diệm Kiếm',rar:'rare',dmg:52,spd:2.4,rng:74,arc:110,col:'#ff7a2a',price:0,sk:['s_wave','s_rain'],fx:{burn:3},desc:'Lưỡi kiếm lửa gây bỏng.'},
-  thunder:{n:'Lôi Quang Kiếm',rar:'rare',dmg:56,spd:2.8,rng:72,arc:110,col:'#ffe840',price:0,sk:['s_dash','s_wave'],fx:{stun:.6},desc:'Kiếm sấm sét làm choáng.'},
-  frost:{n:'Băng Giá Kiếm',rar:'rare',dmg:54,spd:2.5,rng:74,arc:110,col:'#9fe0ff',price:0,sk:['s_wave','s_spin'],fx:{slow:2.5},desc:'Kiếm băng làm chậm kẻ địch.'},
-  windgod:{n:'Phong Thần Kiếm',rar:'legendary',dmg:92,spd:3.2,rng:80,arc:130,col:'#8affc0',price:0,sk:['s_dash','s_wave','s_rain'],desc:'Nhanh như gió, chém như bão.'},
-  dark:{n:'Hắc Kiếm Huyết Nguyệt',rar:'legendary',dmg:100,spd:2.6,rng:78,arc:120,col:'#c0204a',price:0,sk:['s_spin','s_wave','s_rain'],fx:{life:.06},desc:'Hút máu kẻ địch.'},
-  chakra:{n:'Kiếm Chakra Trắng',rar:'mythical',dmg:150,spd:3.2,rng:92,arc:140,col:'#e8f4ff',price:0,sk:['s_dash','s_wave','s_rain'],fx:{life:.04,burn:3},desc:'Thanh kiếm huyền thoại của chakra tinh khiết.'}
-};
-const MAST=[0,8,25,50];
-"""
 
-JS_ENGINE = r"""
-// ================= LƯU TRỮ =================
-function newSave(){ return {lvl:1,xp:0,pts:0,st:{melee:0,sword:0,jutsu:0,hp:0,ch:0},ryo:300,pot:3,jutsu:{},swords:{kunai:{m:0}},eq:{sword:'kunai',jutsu:null},tool:1,mm:0,quest:null,qcount:{},camps:[0],bossKills:{},x:1000,y:1070,play:0}; }
-let SV=newSave();
-function loadSave(){ try{ const s=JSON.parse(store.get('nrpg_save_v1')||'null'); if(s&&s.lvl){ SV=Object.assign(newSave(),s); SV.st=Object.assign(newSave().st,s.st||{}); return true; } }catch(e){} return false; }
-function saveGame(){ if(!SV) return; SV.x=P.x; SV.y=P.y; store.set('nrpg_save_v1',JSON.stringify(SV)); }
-const need=l=>Math.floor(90+l*l*3.2+l*40);
-const maxHP=()=>100+SV.lvl*12+SV.st.hp*10;
-const maxCH=()=>100+SV.lvl*2+SV.st.ch*6;
-const meleeP=()=>8+SV.lvl*1.5+SV.st.melee*2.2;
-const swordP=()=>SW[SV.eq.sword].dmg+SV.lvl*1.4+SV.st.sword*2.6;
-const jutsuP=()=>{ const j=JT[SV.eq.jutsu]; return (10+SV.lvl*1.8+SV.st.jutsu*3)*(j?j.m:1); };
-const hpOf=l=>Math.floor(30+l*22+l*l*.35), atkOf=l=>6+l*1.6;
-function mobLv(zid,type){ const z=ZONES[zid], f=MOB[type].lvf; return Math.max(1,Math.round(z.lv[0]+(z.lv[1]-z.lv[0])*f)); }
+const WORLD_W=6000,WORLD_H=1200;
 
-// ================= THẾ GIỚI =================
-const DEC=[], DGRID={}, NPCS=[];
-function addDecor(d){ DEC.push(d); const k=Math.floor(d.x/256)+','+Math.floor(d.y/256); (DGRID[k]=DGRID[k]||[]).push(d); }
-function genWorld(){
-  const R=rng(20240611);
-  ZONES.forEach(z=>{
-    const n=z.id===0?110:120;
-    for(let i=0;i<n;i++){
-      const x=z.x+90+R()*1820, y=z.y+90+R()*1820, bp=BOSS[z.boss].pos;
-      if(dist(x,y,z.camp[0],z.camp[1])<z.safe+40||dist(x,y,bp[0],bp[1])<140) continue;
-      const q=R();
-      if(z.id===0){ if(q<.5) addDecor({t:'tree',x,y,r:14,solid:1,v:R()}); else if(q<.65) addDecor({t:'rock',x,y,r:12,solid:1,v:R()}); else addDecor({t:'flower',x,y,r:0,v:R()}); }
-      else if(z.id===1){ if(q<.55) addDecor({t:'dtree',x,y,r:16,solid:1,v:R()}); else if(q<.7) addDecor({t:'rock',x,y,r:12,solid:1,v:R()}); else addDecor({t:'mush',x,y,r:0,v:R()}); }
-      else if(z.id===2){ if(q<.4) addDecor({t:'cactus',x,y,r:10,solid:1,v:R()}); else if(q<.65) addDecor({t:'rock',x,y,r:12,solid:1,v:R()}); else addDecor({t:'bones',x,y,r:0,v:R()}); }
-      else if(z.id===3){ if(q<.45) addDecor({t:'pine',x,y,r:14,solid:1,v:R()}); else if(q<.7) addDecor({t:'crystal',x,y,r:12,solid:1,v:R()}); else addDecor({t:'rock',x,y,r:12,solid:1,v:R()}); }
-      else if(z.id===4){ if(q<.3) addDecor({t:'lava',x,y,r:60+R()*50,v:R()}); else if(q<.6) addDecor({t:'spike',x,y,r:12,solid:1,v:R()}); else addDecor({t:'rock',x,y,r:12,solid:1,v:R()}); }
-      else { if(q<.45) addDecor({t:'cloud',x,y,r:0,v:R()}); else addDecor({t:'pillar',x,y,r:16,solid:1,v:R()}); }
-    }
-  });
-  [[850,880],[1150,880],[830,1130],[1170,1130],[1000,820]].forEach((p,i)=>addDecor({t:'house',x:p[0],y:p[1],r:46,solid:1,v:i}));
-  ZONES.forEach(z=>addDecor({t:'camp',x:z.camp[0],y:z.camp[1],r:0,v:0,zone:z.id}));
-  NPCS.push({id:'quest0',type:'quest',x:940,y:985,zone:0,name:'Thầy Nhiệm Vụ'},{id:'shop',type:'shop',x:1065,y:985,zone:0,name:'Thợ Rèn Kiếm'},{id:'gacha',type:'gacha',x:1000,y:1085,zone:0,name:'Thầy Cuộn Nhẫn Thuật'},{id:'st0',type:'statue',x:895,y:1065,zone:0,name:'Tượng Dịch Chuyển'});
-  ZONES.forEach(z=>{ if(z.id>0){ NPCS.push({id:'quest'+z.id,type:'quest',x:z.camp[0]-40,y:z.camp[1]+10,zone:z.id,name:'Trưởng Trại'},{id:'st'+z.id,type:'statue',x:z.camp[0]+50,y:z.camp[1]+14,zone:z.id,name:'Tượng Dịch Chuyển'}); } });
-}
-function solidNear(x,y,r){ const cx=Math.floor(x/256), cy=Math.floor(y/256); for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){ const g=DGRID[(cx+i)+','+(cy+j)]; if(!g) continue; for(const d of g){ if(d.solid&&Math.hypot(x-d.x,y-d.y)<d.r+r) return d; } } return null; }
-function moveEnt(e,dx,dy,r){ const nx=clamp(e.x+dx,24,WW-24), ny=clamp(e.y+dy,24,WH-24); if(!solidNear(nx,e.y,r)) e.x=nx; if(!solidNear(e.x,ny,r)) e.y=ny; }
-function inSafe(x,y){ for(const z of ZONES) if(dist(x,y,z.camp[0],z.camp[1])<z.safe) return z; return null; }
+function zoneById(id){
 
-// ================= TRẠNG THÁI =================
-const P={x:1000,y:1070,face:0,fx:1,hp:100,ch:100,atkCd:0,combo:0,comboT:0,dashCd:0,dash:null,inv:0,buff:{dmg:1,spd:1,t:0,col:'#fff'},shield:{abs:0,t:0,col:'#fff'},cd:{},swing:0,walk:0,dead:0,hurtT:0,noHit:0,zone:0,kx:0,ky:0,near:null,lunge:null};
-let E=[],PR=[],ZN=[],BM=[],FX=[],PA=[],TX=[],AL=[],TOASTS=[],LOOT=null;
-let S='MENU', UI={panel:null,tab:0,npc:null,g:null,confirm:false}, K={}, mouseDown=false, MX=450, MY=300, WMX=450, WMY=300, CX=0, CY=0, shakeT=0, TT=0, GT=0, lastHit=0, HIT=[];
-function toast(msg,col){ TOASTS.push({m:msg,t:3.2,col:col||'#fff'}); if(TOASTS.length>5) TOASTS.shift(); }
-function txt(x,y,s,col,big){ if(TX.length>60) TX.shift(); TX.push({x,y,s:String(s),col:col||'#fff',t:.9,m:.9,big:!!big}); }
-function part(x,y,n,col,sp,life,sz){ if(PA.length>380) return; for(let i=0;i<n;i++){ const a=Math.random()*6.283, v=rnd(.3,1)*(sp||120); PA.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:life||.5,m:life||.5,col,sz:sz||3}); } }
-function shake(t){ shakeT=Math.max(shakeT,t); }
-const toolMast=()=>SV.tool===1?SV.mm:(SV.tool===2?SV.swords[SV.eq.sword].m:(SV.eq.jutsu?SV.jutsu[SV.eq.jutsu].m:0));
-function toolSkills(){ if(SV.tool===1) return ['m_z','m_x','m_c','m_v']; if(SV.tool===2) return SW[SV.eq.sword].sk; return SV.eq.jutsu?JT[SV.eq.jutsu].sk:[]; }
-function toolPow(){ return SV.tool===1?meleeP():(SV.tool===2?swordP():jutsuP()); }
-function toolCol(sk){ if(sk.sw) return SW[SV.eq.sword].col; return sk.col||'#fff'; }
-function gainMast(a){
-  const before=toolMast();
-  if(SV.tool===1) SV.mm+=a; else if(SV.tool===2) SV.swords[SV.eq.sword].m+=a; else if(SV.eq.jutsu) SV.jutsu[SV.eq.jutsu].m+=a; else return;
-  const after=toolMast(), sks=toolSkills(); for(let i=1;i<sks.length;i++) if(before<MAST[i]&&after>=MAST[i]){ toast('Mở khóa kỹ năng '+'ZXCV'[i]+': '+SK[sks[i]].n+'!','#ffd23f'); snd('level'); }
-}
-function gainXP(x){
-  SV.xp+=x;
-  while(SV.xp>=need(SV.lvl)&&SV.lvl<300){ SV.xp-=need(SV.lvl); SV.lvl++; SV.pts+=3; P.hp=maxHP(); P.ch=maxCH(); toast('LÊN CẤP '+SV.lvl+'! +3 điểm chỉ số','#ffe040'); snd('level'); part(P.x,P.y-20,30,'#ffe040',200,.8,4); txt(P.x,P.y-60,'LEVEL UP!','#ffe040',true); }
+return ZONES[clamp(id,0,ZONES.length-1)]}
+
+function zoneAt(x){
+
+return clamp(Math.floor(x/1000),0,5)}
+
+// ========================= ĐỘ HIẾM VÀ VẬT PHẨM =========================
+const RARITY={
+
+common:{
+
+name:'Thường',color:'#c7d0dc',weight:58,mult:1}
+
+,
+uncommon:{
+
+name:'Hiếm',color:'#58d477',weight:25,mult:1.15}
+
+,
+rare:{
+
+name:'Quý',color:'#4ca8ff',weight:11,mult:1.4}
+
+,
+legendary:{
+
+name:'Huyền Thoại',color:'#ffb52e',weight:5,mult:1.8}
+
+,
+mythical:{
+
+name:'Thần Thoại',color:'#ed55bd',weight:1,mult:2.5}
+
 }
 
-// ================= KẺ ĐỊCH =================
-let EID=1;
-function mkEnemy(type,zid,x,y,o){
-  const d=MOB[type], l=(o&&o.lvl)||mobLv(zid,type), hp=hpOf(l);
-  return {id:EID++,type,def:d,boss:false,lvl:l,x,y,hx:x,hy:y,hp,mhp:hp,atk:atkOf(l),spd:d.spd,r:d.r,zone:zid,aggro:false,cd:rnd(.5,1.5),wind:0,windT:0,st:{},kx:0,ky:0,dead:0,rs:0,hitT:0,face:1,walk:Math.random()*6,dash:0,dx:0,dy:0,wt:0,minion:!!(o&&o.minion),name:d.n};
+;
+
+const SWORDS={
+
+kunai:{
+
+name:'Kunai cơ bản',rarity:'common',damage:8,speed:1.25,range:65,price:0,color:'#cbd5e1',desc:'Vũ khí khởi đầu nhanh và nhẹ.'}
+
+,
+katana:{
+
+name:'Katana',rarity:'common',damage:15,speed:1.05,range:82,price:180,color:'#d8e5f5',desc:'Kiếm ninja cân bằng.'}
+
+,
+twin:{
+
+name:'Song Kiếm',rarity:'uncommon',damage:22,speed:1.25,range:78,price:420,color:'#76d7c4',desc:'Hai lưỡi kiếm tấn công liên tục.'}
+
+,
+flame:{
+
+name:'Hỏa Kiếm',rarity:'rare',damage:35,speed:1,range:92,price:900,color:'#ff783b',effect:'burn',desc:'Có cơ hội thiêu đốt mục tiêu.'}
+
+,
+chain:{
+
+name:'Xích Kiếm',rarity:'rare',damage:31,speed:.95,range:125,price:850,color:'#bd8bff',effect:'slow',desc:'Tầm đánh xa, làm chậm đối thủ.'}
+
+,
+great:{
+
+name:'Đại Kiếm Sa Thần',rarity:'legendary',damage:58,speed:.72,range:115,price:1800,color:'#e9bd70',effect:'stun',desc:'Sát thương lớn, tốc độ chậm.'}
+
+,
+frost:{
+
+name:'Băng Kiếm',rarity:'legendary',damage:64,speed:1.05,range:100,price:2200,color:'#9fe8ff',effect:'freeze',desc:'Có thể đóng băng kẻ địch.'}
+
+,
+thunder:{
+
+name:'Lôi Đao',rarity:'legendary',damage:70,speed:1.15,range:105,price:2500,color:'#ffe45e',effect:'stun',desc:'Đòn đánh mang sức mạnh sấm sét.'}
+
+,
+dark:{
+
+name:'Hắc Kiếm',rarity:'mythical',damage:105,speed:1.12,range:120,price:5000,color:'#d35aff',effect:'burn',desc:'Thanh kiếm bí ẩn cấp Thần Thoại.'}
+
+,
+windgod:{
+
+name:'Phong Thần Kiếm',rarity:'mythical',damage:125,speed:1.25,range:135,price:6500,color:'#a9ffe0',effect:'slow',desc:'Kiếm tối thượng của phong độn.'}
+
 }
-function mkBoss(key){
-  const b=BOSS[key], z=ZONES[b.zone], l=z.lv[1], hp=hpOf(l)*14;
-  return {id:EID++,type:key,def:b,boss:true,lvl:l,x:b.pos[0],y:b.pos[1],hx:b.pos[0],hy:b.pos[1],hp,mhp:hp,atk:atkOf(l)*1.6,spd:105,r:b.r,zone:b.zone,aggro:false,cd:2,wind:0,st:{},kx:0,ky:0,dead:0,rs:0,hitT:0,face:1,walk:0,dash:0,dx:0,dy:0,mvT:2.5,pend:null,minion:false,name:b.n,hitCd:0,enr:false};
+
+;
+
+const JUTSUS={
+
+fire:{
+
+name:'Hỏa Độn',rarity:'common',color:'#ff7138',skills:['Fireball','Hỏa Long','Biển Lửa','Đại Hỏa Cầu'],desc:'Thiêu đốt kẻ địch bằng lửa.'}
+
+,
+water:{
+
+name:'Thủy Độn',rarity:'common',color:'#4aa8ff',skills:['Thủy Đạn','Sóng Nước','Thủy Long','Ngục Thủy'],desc:'Làm chậm và đẩy lùi đối thủ.'}
+
+,
+earth:{
+
+name:'Thổ Độn',rarity:'common',color:'#c59a62',skills:['Đá Ném','Gai Đất','Tường Đất','Địa Chấn'],desc:'Phòng thủ và khống chế.'}
+
+,
+wind:{
+
+name:'Phong Độn',rarity:'common',color:'#9fffd0',skills:['Lưỡi Gió','Lốc Xoáy','Cuồng Phong','Bão Tố'],desc:'Tốc độ và sát thương diện rộng.'}
+
+,
+lightning:{
+
+name:'Lôi Độn',rarity:'uncommon',color:'#ffe45e',skills:['Lôi Tiễn','Lôi Thiểm','Sấm Rền','Lôi Long'],desc:'Sấm sét có khả năng làm choáng.'}
+
+,
+wood:{
+
+name:'Mộc Độn',rarity:'uncommon',color:'#67cb70',skills:['Dây Leo','Rừng Rậm','Hồi Sinh Mộc','Thần Mộc'],desc:'Trói chân và hồi phục.'}
+
+,
+ice:{
+
+name:'Băng Độn',rarity:'rare',color:'#a9eaff',skills:['Băng Tiễn','Băng Hàn','Giáp Băng','Bão Tuyết'],desc:'Đóng băng và làm chậm.'}
+
+,
+clone:{
+
+name:'Ảnh Phân Thân',rarity:'rare',color:'#d5ddff',skills:['Phân Thân','Phân Thân Nổ','Hoán Đổi','Đại Quân'],desc:'Triệu hồi phân thân hỗ trợ.'}
+
+,
+rasengan:{
+
+name:'Rasengan',rarity:'legendary',color:'#54aaff',skills:['Cầu Xoáy','Đại Cầu Xoáy','Tứ Cầu Xoáy','Siêu Cầu Xoáy'],desc:'Quả cầu chakra tập trung.'}
+
+,
+sage:{
+
+name:'Tiên Nhân Thuật',rarity:'legendary',color:'#ffd477',skills:['Cú Đấm Tiên','Bùn Lầy','Tiên Hồi','Tiên Nhân Hóa'],desc:'Tăng sức mạnh và hồi phục.'}
+
+,
+sharingan:{
+
+name:'Sharingan',rarity:'mythical',color:'#ff5c62',skills:['Hắc Hỏa','Ảo Thuật','Giáp Hư Vô','Thiên Thạch'],desc:'Nhãn thuật mạnh mẽ.'}
+
+,
+nine:{
+
+name:'Chakra Cửu Vĩ',rarity:'mythical',color:'#ff9b32',skills:['Vuốt Hồ Ly','Vĩ Thú Cầu','Tiếng Gầm','Hóa Thú'],desc:'Giải phóng chakra vĩ thú.'}
+
 }
-function spawnAll(){
-  E=[]; ZONES.forEach(z=>{
-    for(let k=0;k<28;k++){ const t=z.mobs[k%2], p=randSpawn(z); E.push(mkEnemy(t,z.id,p[0],p[1])); }
-    E.push(mkBoss(z.boss));
-  });
+
+;
+
+const SKILL_DATA={
+
+z:{
+
+name:'Kỹ năng 1',cost:18,cd:2.5,kind:'projectile',damage:1.5}
+
+,
+x:{
+
+name:'Kỹ năng 2',cost:28,cd:6,kind:'burst',damage:2.4}
+
+,
+c:{
+
+name:'Kỹ năng 3',cost:34,cd:10,kind:'clone',damage:1.1}
+
+,
+v:{
+
+name:'Kỹ năng 4',cost:55,cd:22,kind:'transform',damage:0}
+
 }
-function randSpawn(z){
-  for(let i=0;i<40;i++){ const x=z.x+120+Math.random()*1760, y=z.y+120+Math.random()*1760; if(dist(x,y,z.camp[0],z.camp[1])<z.safe+120) continue; if(solidNear(x,y,20)) continue; const bp=BOSS[z.boss].pos; if(dist(x,y,bp[0],bp[1])<220) continue; return [x,y]; }
-  return [z.x+1000,z.y+1000];
+
+;
+
+// ========================= QUÁI VÀ BOSS =========================
+const MOBS={
+
+bandit:{
+
+name:'Sơn Tặc',hp:55,atk:7,speed:76,range:48,color:'#9c7044',xp:12,ryo:8,kind:'melee'}
+
+,
+wolf:{
+
+name:'Sói Rừng',hp:72,atk:9,speed:112,range:45,color:'#9da5ae',xp:17,ryo:10,kind:'charger'}
+
+,
+shadow:{
+
+name:'Ninja Bóng Đêm',hp:105,atk:13,speed:88,range:230,color:'#5e607e',xp:24,ryo:18,kind:'ranged'}
+
+,
+spider:{
+
+name:'Nhện Độc',hp:120,atk:15,speed:96,range:52,color:'#8652a8',xp:28,ryo:20,kind:'melee'}
+
+,
+sand_nin:{
+
+name:'Ninja Cát',hp:180,atk:22,speed:90,range:250,color:'#c5a16b',xp:42,ryo:32,kind:'ranged'}
+
+,
+scorpion:{
+
+name:'Bọ Cạp Cát',hp:230,atk:26,speed:105,range:58,color:'#c17b36',xp:48,ryo:38,kind:'charger'}
+
+,
+ice_puppet:{
+
+name:'Con Rối Băng',hp:360,atk:34,speed:68,range:58,color:'#b9e4f6',xp:70,ryo:55,kind:'melee'}
+
+,
+snow_wolf:{
+
+name:'Sói Tuyết',hp:300,atk:32,speed:130,range:48,color:'#edf7ff',xp:66,ryo:50,kind:'charger'}
+
+,
+lava_beast:{
+
+name:'Quái Dung Nham',hp:520,atk:48,speed:74,range:240,color:'#dc6139',xp:105,ryo:80,kind:'ranged'}
+
+,
+fire_nin:{
+
+name:'Ninja Hỏa',hp:460,atk:44,speed:98,range:260,color:'#d84c36',xp:96,ryo:75,kind:'ranged'}
+
+,
+cloud_samurai:{
+
+name:'Võ Sĩ Mây',hp:760,atk:65,speed:108,range:70,color:'#e4eaff',xp:145,ryo:110,kind:'melee'}
+
+,
+thunder_hawk:{
+
+name:'Diều Hâu Sấm',hp:620,atk:60,speed:145,range:220,color:'#e9d34c',xp:132,ryo:100,kind:'charger'}
+
 }
-function applyStatus(e,st,d,ox,oy){
-  if(!st) return; const b=e.boss?.25:1;
-  if(st.burn) e.st.burn={t:st.burn,dps:Math.max(2,d*.22)};
-  if(st.stun) e.st.stun=Math.max(e.st.stun||0,st.stun*b);
-  if(st.freeze) e.st.freeze=Math.max(e.st.freeze||0,st.freeze*b);
-  if(st.slow) e.st.slow=Math.max(e.st.slow||0,st.slow);
-  if(st.root) e.st.root=Math.max(e.st.root||0,st.root*b);
-  if(st.knock&&ox!==undefined){ const a=Math.atan2(e.y-oy,e.x-ox), f=st.knock*(e.boss?.15:1); e.kx+=Math.cos(a)*f; e.ky+=Math.sin(a)*f; }
-  if(st.pull&&ox!==undefined){ const a=Math.atan2(oy-e.y,ox-e.x), f=st.pull*(e.boss?.2:1); e.kx+=Math.cos(a)*f; e.ky+=Math.sin(a)*f; }
+
+;
+
+const BOSSES={
+
+bandit_chief:{
+
+name:'Thủ Lĩnh Sơn Tặc',hp:900,atk:22,speed:62,color:'#8b332e',moves:['slam','charge','fan'],reward:350}
+
+,
+fox_spirit:{
+
+name:'Hồ Yêu Rừng Sâu',hp:2400,atk:42,speed:85,color:'#e97827',moves:['slam','nova','fan','summon'],reward:900}
+
+,
+sand_colossus:{
+
+name:'Sa Thần Khổng Lồ',hp:5200,atk:70,speed:55,color:'#c5a15c',moves:['slam','rain','nova','summon'],reward:1800}
+
+,
+ice_queen:{
+
+name:'Nữ Hoàng Băng Giá',hp:9800,atk:105,speed:78,color:'#9fe8ff',moves:['beam','fan','rain','nova'],reward:3200}
+
+,
+lava_dragon:{
+
+name:'Hỏa Long Núi Lửa',hp:18000,atk:155,speed:88,color:'#e84b26',moves:['charge','fan','slam','beam'],reward:6000}
+
+,
+sky_lord:{
+
+name:'Thiên Tôn Mây',hp:32000,atk:230,speed:102,color:'#b8c9ff',moves:['beam','rain','nova','fan','summon'],reward:12000}
+
 }
-function hitEnemy(e,d,o){
-  if(e.dead||e.hidden) return; o=o||{};
-  const crit=Math.random()<.1; if(crit) d*=1.6; d=Math.max(1,Math.floor(d));
-  e.hp-=d; e.hitT=.12; e.aggro=true; e.wt=0;
-  txt(e.x+rnd(-8,8),e.y-e.r*1.5-6,d,crit?'#ffe040':'#fff',crit);
-  if(o.st) applyStatus(e,o.st,d,o.ox,o.oy);
-  if(o.life) P.hp=Math.min(maxHP(),P.hp+d*o.life);
-  if(!o.nomast) gainMast(o.mast||.12);
-  if(GT-lastHit>.06){ snd(crit?'crit':'hit'); lastHit=GT; }
-  part(e.x,e.y-e.r*.5,crit?6:3,o.col||'#fff',90,.3,3);
-  if(e.hp<=0) killEnemy(e);
+
+;
+
+// ========================= DỮ LIỆU NHIỆM VỤ =========================
+const QUESTS=[
+{
+
+title:'Tập sự ninja',kind:'kill',target:8,rewardXP:90,rewardRyo:80,desc:'Đánh bại 8 Sơn Tặc hoặc Sói Rừng.'}
+
+,
+{
+
+title:'Bảo vệ khu rừng',kind:'kill',target:12,rewardXP:180,rewardRyo:140,desc:'Đánh bại 12 kẻ địch trong Rừng Bóng Tối.'}
+
+,
+{
+
+title:'Thử thách sa mạc',kind:'kill',target:15,rewardXP:300,rewardRyo:250,desc:'Hạ 15 kẻ địch ở Sa Mạc.'}
+
+,
+{
+
+title:'Thợ săn Boss',kind:'boss',target:1,rewardXP:500,rewardRyo:500,desc:'Đánh bại một Boss bất kỳ.'}
+
+,
+{
+
+title:'Thu thập chiến lợi phẩm',kind:'collect',target:5,rewardXP:220,rewardRyo:180,desc:'Nhặt 5 vật phẩm rơi ra từ quái.'}
+
+,
+{
+
+title:'Kiếm sĩ tập sự',kind:'sword',target:10,rewardXP:260,rewardRyo:220,desc:'Đánh trúng kẻ địch bằng kiếm 10 lần.'}
+
+];
+
+// ========================= DỮ LIỆU LƯU =========================
+const DEFAULT_SAVE={
+
+level:1,xp:0,ryo:250,kills:0,bosses:0,zone:0,potions:5,unlocked:[0],ownedSwords:['kunai'],ownedJutsu:['fire','water','earth','wind'],sword:'kunai',jutsu:'fire',inventory:[],quest:null,questProgress:0,questDone:[],gachaCount:0,playTime:0,settings:{
+
+music:false,sfx:true}
+
+,stats:{
+
+damage:0,skillUses:0,deaths:0,crit:0}
+
+,achievements:[]}
+
+;
+
+let save=Object.assign({
+
 }
-function rollDrops(e){
-  const b=e.def; if(!b.drop) return;
-  for(const id in b.drop.sw){ if(Math.random()<b.drop.sw[id]) giveSword(id,true); }
-  for(const id in b.drop.jt){ if(Math.random()<b.drop.jt[id]) giveJutsu(id,true); }
+
+,DEFAULT_SAVE,loadSave()||{
+
 }
-function giveSword(id,boss){ const w=SW[id]; if(SV.swords[id]){ SV.swords[id].m+=15; toast('Trùng '+w.n+'! +15 thành thạo','#ffd23f'); return; }
-  SV.swords[id]={m:0}; LOOT={t:4,kind:'Vũ khí',name:w.n,col:RAR[w.rar].col,rar:RAR[w.rar].n}; snd(w.rar==='common'||w.rar==='uncommon'?'loot':'rare'); }
-function giveJutsu(id,boss){ const j=JT[id]; if(SV.jutsu[id]){ SV.jutsu[id].m+=15; toast('Trùng '+j.n+'! +15 thành thạo','#ffd23f'); return false; }
-  SV.jutsu[id]={m:0}; if(!SV.eq.jutsu) SV.eq.jutsu=id; LOOT={t:4,kind:'Nhẫn thuật',name:j.n,col:RAR[j.rar].col,rar:RAR[j.rar].n}; snd(j.rar==='common'||j.rar==='uncommon'?'loot':'rare'); return true; }
+
+);
+
+for(const k of Object.keys(DEFAULT_SAVE))if(save[k]===undefined)save[k]=DEFAULT_SAVE[k];
+
+let player={
+
+x:500,y:330,hp:150,maxHp:150,ch:120,maxCh:120,baseSpeed:220,inv:0,attackCd:0,dashCd:0,dash:null,combo:0,comboTimer:0,shield:0,buff:0,cloneTimer:0,clones:[],cooldowns:{
+
+z:0,x:0,c:0,v:0}
+
+,face:0}
+
+;
+
+let enemies=[],projectiles=[],effects=[],particles=[],floating=[],drops=[],npcs=[],boss=null,spawnTimer=0,bossSpawnedForZone=-1,nearNpc=null;
+
+let questMenu=false,inventoryMenu=false,mapMenu=false,shopMenu=false,gachaMenu=false,teleMenu=false,settingsMenu=false;
+
+// ========================= KHỞI TẠO THẾ GIỚI =========================
+function setupNpcs(){
+
+npcs=[];
+
+const base=zoneById(save.zone);
+
+npcs.push({
+
+x:base.camp.x-120,y:base.camp.y,type:'quest',name:'Trưởng Làng',color:'#e8c27a'}
+
+);
+
+npcs.push({
+
+x:base.camp.x+100,y:base.camp.y,type:'shop',name:'Thương Nhân',color:'#8ed3a8'}
+
+);
+
+npcs.push({
+
+x:base.camp.x,y:base.camp.y+100,type:'gacha',name:'Nhà Sưu Tầm',color:'#c8a5ff'}
+
+);
+
+npcs.push({
+
+x:base.camp.x+180,y:base.camp.y+80,type:'teleport',name:'Trụ Dịch Chuyển',color:'#77cfff'}
+
+);
+
+}
+
+function worldPlayerX(){
+
+return player.x+save.zone*1000}
+
+function localX(worldX){
+
+return worldX-save.zone*1000}
+
+function spawnMob(type,x,y,options={
+
+}
+
+){
+
+const d=MOBS[type],scale=1+save.zone*.48+(save.level*.025);
+
+return {
+
+id:Math.random().toString(36).slice(2),type,name:d.name,x,y,hp:d.hp*scale,maxHp:d.hp*scale,atk:d.atk*scale,speed:d.speed,range:d.range,r:options.minion?12:17,color:d.color,xp:d.xp,ryo:d.ryo,kind:d.kind,cd:rand(.4,1.4),flash:0,aggro:false,dead:false,stun:0,slow:0,burn:0,minion:!!options.minion,homeX:x,homeY:y}
+
+;
+
+}
+
+function spawnBoss(){
+
+if(boss||save.bosses<=save.zone-1)return;
+
+const d=BOSSES[zoneById(save.zone).boss];
+
+const scale=1+save.zone*.2+Math.max(0,save.level-zoneById(save.zone).level[0])*.012;
+
+boss={
+
+id:'boss_'+save.zone,name:d.name,x:save.zone*1000+500,y:180,hp:d.hp*scale,maxHp:d.hp*scale,atk:d.atk*scale,speed:d.speed,r:42,color:d.color,cd:2,moves:d.moves,phase:0,windup:0,move:null,dead:false}
+
+;
+
+notify('⚠ BOSS XUẤT HIỆN: '+boss.name);
+
+}
+
+function randomSpawn(){
+
+const z=zoneById(save.zone),type=choose(z.mobs);
+
+return spawnMob(type,rand(80,920),rand(60,570));
+
+}
+
+function resetZone(){
+
+enemies=[];
+
+projectiles=[];
+
+effects=[];
+
+drops=[];
+
+boss=null;
+
+bossSpawnedForZone=-1;
+
+player.x=500;
+
+player.y=330;
+
+setupNpcs();
+
+spawnTimer=.4;
+
+}
+
+setupNpcs();
+
+// ========================= CHỈ SỐ VÀ TIẾN TRÌNH =========================
+function swordData(){
+
+return SWORDS[save.sword]||SWORDS.kunai}
+
+function jutsuData(){
+
+return JUTSUS[save.jutsu]||JUTSUS.fire}
+
+function maxHp(){
+
+return 150+(save.level-1)*18}
+
+function maxChakra(){
+
+return 120+(save.level-1)*12}
+
+function playerDamage(){
+
+return (10+save.level*3+swordData().damage)*RARITY[swordData().rarity].mult}
+
+function gainXp(amount){
+
+save.xp+=Math.floor(amount);
+
+while(save.xp>=save.level*100){
+
+save.xp-=save.level*100;
+
+save.level++;
+
+player.maxHp=maxHp();
+
+player.maxChakra=maxChakra();
+
+player.hp=player.maxHp;
+
+player.ch=player.maxChakra;
+
+notify('🎉 LÊN CẤP '+save.level+'! Chỉ số đã tăng.');
+
+}
+
+safeSave();
+
+}
+
+function addRyo(n){
+
+save.ryo+=Math.floor(n);
+
+safeSave()}
+
+function updateQuest(kind,amount=1){
+
+if(!save.quest)return;
+
+const q=QUESTS[save.quest];
+
+if(!q||q.kind!==kind)return;
+
+save.questProgress+=amount;
+
+if(save.questProgress>=q.target){
+
+save.questDone.push(save.quest);
+
+gainXp(q.rewardXP);
+
+addRyo(q.rewardRyo);
+
+notify('Hoàn thành nhiệm vụ: '+q.title+'!');
+
+save.quest=null;
+
+save.questProgress=0;
+
+}
+
+safeSave();
+
+}
+
+function acceptQuest(index){
+
+if(save.quest!==null){
+
+notify('Bạn đang có nhiệm vụ. Hoàn thành trước nhé!');
+
+return;
+
+}
+
+if(save.questDone.includes(index)){
+
+notify('Nhiệm vụ này đã hoàn thành.');
+
+return;
+
+}
+
+save.quest=index;
+
+save.questProgress=0;
+
+notify('Đã nhận: '+QUESTS[index].title);
+
+safeSave();
+
+}
+
+function randomRarity(){
+
+let r=Math.random()*100;
+
+for(const [k,v] of Object.entries(RARITY)){
+
+r-=v.weight;
+
+if(r<=0)return k;
+
+}
+
+return 'common';
+
+}
+
+function rollLoot(){
+
+const r=randomRarity();
+
+const pool=Object.keys(SWORDS).filter(k=>SWORDS[k].rarity===r);
+
+if(pool.length){
+
+const item=choose(pool);
+
+save.inventory.push({
+
+type:'sword',id:item}
+
+);
+
+notify('Nhận được '+SWORDS[item].name+' ['+RARITY[r].name+']');
+
+updateQuest('collect');
+
+return;
+
+}
+
+const med=Math.random()<.5;
+
+ if(med)save.potions++;
+
+else addRyo(100);
+
+}
+
+function dropLoot(x,y){
+
+if(Math.random()<.24)drops.push({
+
+x,y,type:'loot',t:15}
+
+);
+
+if(Math.random()<.1)drops.push({
+
+x:x+rand(-12,12),y:y+rand(-12,12),type:'potion',t:15}
+
+);
+
+}
+
 function killEnemy(e){
-  if(e.dead) return; e.dead=1; e.rs=e.boss?90:(e.minion?.01:14); const l=e.lvl;
-  const xp=Math.floor((8+l*5.5)*(e.boss?15:1)), ry=Math.floor((5+l*3)*(e.boss?12:1)*rnd(.85,1.15));
-  if(!e.minion){ gainXP(xp); SV.ryo+=ry; txt(e.x,e.y-e.r*2-14,'+'+fmt(xp)+' XP','#ffe040'); txt(e.x,e.y-e.r*2+2,'+'+fmt(ry)+' Ryo','#7ee0ff'); if(!e.boss&&Math.random()<.07){ SV.pot++; txt(e.x,e.y-e.r*2+18,'+1 Thuốc','#ff8a8a'); snd('coin'); } gainMast(e.boss?6:1); }
-  part(e.x,e.y-e.r*.5,e.boss?60:14,e.boss?'#ffd23f':'#cfd8e0',e.boss?240:130,.7,4);
-  if(e.boss){ SV.bossKills[e.type]=(SV.bossKills[e.type]||0)+1; rollDrops(e); toast('ĐÃ HẠ '+e.name.toUpperCase()+'!','#ffd23f'); snd('level'); shake(.5); }
-  questProgress(e);
-}
-function dmgPlayer(d,src){
-  if(P.dead||P.inv>0) return; d=Math.max(1,Math.floor(d*(1-Math.min(.55,SV.st.hp*.003))));
-  if(P.shield.t>0&&P.shield.abs>0){ const a=Math.min(P.shield.abs,d); P.shield.abs-=a; d-=a; part(P.x,P.y-20,4,P.shield.col,100,.3,3); if(d<=0) return; }
-  P.hp-=d; P.hurtT=.25; P.noHit=0; txt(P.x+rnd(-8,8),P.y-48,'-'+d,'#ff6a6a'); snd('hurt');
-  if(P.hp<=0){ P.hp=0; P.dead=3.5; P.dash=null; snd('die'); SV.ryo=Math.floor(SV.ryo*.9); toast('Bạn đã bại trận! Mất 10% Ryo','#ff6a6a'); }
-}
-function respawn(){
-  let best=0,bd=1e9; SV.camps.forEach(id=>{ const z=ZONES[id], d=dist(P.x,P.y,z.camp[0],z.camp[1]); if(d<bd){ bd=d; best=id; } });
-  const z=ZONES[best]; P.x=z.camp[0]; P.y=z.camp[1]+60; P.hp=maxHP()*.6; P.ch=maxCH(); P.dead=0; P.inv=2;
+
+if(e.dead)return;
+
+e.dead=true;
+
+save.kills++;
+
+gainXp(e.xp);
+
+addRyo(e.ryo);
+
+dropLoot(e.x,e.y);
+
+updateQuest('kill');
+
+if(Math.random()<.035)rollLoot();
+
+save.stats.damage+=1;
+
+safeSave();
+
 }
 
-// ================= NHIỆM VỤ =================
-function questList(z){
-  const Z=ZONES[z], l0=mobLv(z,Z.mobs[0]), l1=mobLv(z,Z.mobs[1]), lb=Z.lv[1];
-  const mk=(k,tgt,n,l,title)=>({k,tgt,n,title,xp:Math.floor((8+l*5.5)*n*(k==='boss'?10:1.6)),ryo:Math.floor((5+l*3)*n*(k==='boss'?9:2.2))});
-  return [mk('mob',Z.mobs[0],8,l0,'Hạ 8 '+MOB[Z.mobs[0]].n),mk('mob',Z.mobs[1],10,l1,'Hạ 10 '+MOB[Z.mobs[1]].n),mk('boss',Z.boss,1,lb,'Đánh bại '+BOSS[Z.boss].n),mk('mob',Z.mobs[0],20,l0,'Hạ 20 '+MOB[Z.mobs[0]].n),mk('mob',Z.mobs[1],25,l1,'Hạ 25 '+MOB[Z.mobs[1]].n)];
-}
-function offerQuest(z){ const L=questList(z); return {z,i:(SV.qcount[z]||0)%L.length,q:L[(SV.qcount[z]||0)%L.length]}; }
-function acceptQuest(z){ const o=offerQuest(z); SV.quest={z,i:o.i,p:0}; toast('Nhận nhiệm vụ: '+o.q.title,'#7ee0ff'); snd('ui'); }
-function questProgress(e){
-  const Q=SV.quest; if(!Q||e.minion) return; const q=questList(Q.z)[Q.i];
-  if((q.k==='mob'&&!e.boss&&e.type===q.tgt)||(q.k==='boss'&&e.boss&&e.type===q.tgt)){
-    Q.p++; if(Q.p>=q.n){ gainXP(q.xp); SV.ryo+=q.ryo; SV.qcount[Q.z]=(SV.qcount[Q.z]||0)+1; SV.quest=null; toast('Hoàn thành nhiệm vụ! +'+fmt(q.xp)+' XP, +'+fmt(q.ryo)+' Ryo','#7ee0ff'); snd('level'); }
-  }
+function killBoss(){
+
+if(!boss)return;
+
+const reward=BOSSES[zoneById(save.zone).boss].reward;
+
+save.bosses++;
+
+addRyo(reward);
+
+gainXp(500+save.zone*450);
+
+updateQuest('boss');
+
+notify('🏆 ĐÃ HẠ BOSS! +'+fmt(reward)+' Ryo');
+
+rollLoot();
+
+if(save.zone<5&&!save.unlocked.includes(save.zone+1)){
+
+save.unlocked.push(save.zone+1);
+
+notify('Mở khóa khu vực mới: '+ZONES[save.zone+1].name);
+
 }
 
-// ================= KỸ NĂNG =================
-const aimA=()=>Math.atan2(WMY-P.y,WMX-P.x);
-function enemiesIn(x,y,r){ const out=[]; for(const e of E){ if(!e.dead&&!e.hidden&&dist(e.x,e.y,x,y)<r+e.r) out.push(e); } return out; }
-function segDist(px,py,x1,y1,x2,y2){ const dx=x2-x1, dy=y2-y1, l2=dx*dx+dy*dy||1; let t=clamp(((px-x1)*dx+(py-y1)*dy)/l2,0,1); return Math.hypot(px-(x1+dx*t),py-(y1+dy*t)); }
-function dealP(e,d,sk,o){ hitEnemy(e,d,Object.assign({st:sk&&sk.st,ox:P.x,oy:P.y,col:sk?toolCol(sk):'#fff',life:SV.tool===2?(SW[SV.eq.sword].fx||{}).life:0},o||{})); }
-function swordFx(){ const f=SW[SV.eq.sword].fx||{}; return {burn:f.burn,stun:f.stun,slow:f.slow}; }
-function castKey(i){
-  if(P.dead||S!=='PLAY'||UI.panel) return; const sks=toolSkills(), id=sks[i]; if(!id) return;
-  const sk=SK[id];
-  if(toolMast()<MAST[i]){ toast('Chưa mở khóa: cần thành thạo '+MAST[i]+' (hiện '+Math.floor(toolMast())+')','#ff9a6a'); snd('bad'); return; }
-  if((P.cd[id]||0)>0) return;
-  if(P.ch<sk.cost){ toast('Không đủ chakra!','#8ac8ff'); snd('bad'); return; }
-  P.ch-=sk.cost; P.cd[id]=sk.cd; doSkill(sk); snd('skill'); gainMast(.5);
-}
-function doSkill(sk){
-  const a=aimA(), pw=toolPow(), dmg=sk.dmg*pw*P.buff.dmg, col=toolCol(sk), st=Object.assign({},sk.st||{},sk.sw?swordFx():{});
-  switch(sk.k){
-    case 'proj': { const n=sk.n||1, sp=sk.spread||0; for(let i=0;i<n;i++){ const aa=a+(n>1?(i-(n-1)/2)*sp:0); PR.push({x:P.x+Math.cos(aa)*20,y:P.y-18+Math.sin(aa)*20,vx:Math.cos(aa)*sk.spd,vy:Math.sin(aa)*sk.spd,r:sk.r||14,dmg,life:sk.life||1,pierce:sk.pierce||0,hit:[],col,shape:sk.shape||'orb',st,owner:'p',homing:sk.homing,aoeHit:sk.aoeHit,a:aa}); } break; }
-    case 'beam': { const len=sk.len, x2=P.x+Math.cos(a)*len, y2=P.y+Math.sin(a)*len; BM.push({x1:P.x,y1:P.y-18,x2,y2:y2-18,w:sk.w,t:.35,m:.35,col}); for(const e of E){ if(!e.dead&&!e.hidden&&segDist(e.x,e.y,P.x,P.y,x2,y2)<sk.w/2+e.r) dealP(e,dmg,{st,col:sk.col,sw:sk.sw}); } shake(.12); break; }
-    case 'nova': { FX.push({k:'ring',x:P.x,y:P.y,r:sk.r,t:.4,m:.4,col}); for(const e of enemiesIn(P.x,P.y,sk.r)) dealP(e,dmg,{st,col:sk.col,sw:sk.sw}); shake(.1); break; }
-    case 'aoe': { const d=Math.min(sk.range||420,dist(P.x,P.y,WMX,WMY)), tx=P.x+Math.cos(a)*d, ty=P.y+Math.sin(a)*d; ZN.push({x:tx,y:ty,r:sk.r,t:sk.delay||.5,m:sk.delay||.5,dmg,st,col,owner:'p',ox:tx,oy:ty}); break; }
-    case 'cone': { FX.push({k:'cone',x:P.x,y:P.y,a,r:sk.r,ang:sk.ang*Math.PI/180,t:.3,m:.3,col}); for(const e of E){ if(e.dead||e.hidden) continue; const d=dist(e.x,e.y,P.x,P.y); if(d<sk.r+e.r&&Math.abs(angDiff(Math.atan2(e.y-P.y,e.x-P.x),a))<sk.ang*Math.PI/360) dealP(e,dmg,{st,col:sk.col,sw:sk.sw}); } break; }
-    case 'dash': { const sp=sk.dist/.2; P.dash={vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t:.2,hit:[],dmg,w:sk.w,st,col,sw:sk.sw,sk}; P.inv=Math.max(P.inv,.3); break; }
-    case 'tornado': { PR.push({x:P.x,y:P.y,vx:Math.cos(a)*sk.spd,vy:Math.sin(a)*sk.spd,r:sk.r,dmg,life:sk.life,pierce:99,hit:[],col,shape:'tornado',st,owner:'p',tornado:1,pulse:sk.pulse,pt:0}); break; }
-    case 'rain': { const d=Math.min(450,dist(P.x,P.y,WMX,WMY)), tx=P.x+Math.cos(a)*d, ty=P.y+Math.sin(a)*d; for(let i=0;i<sk.n;i++){ const aa=Math.random()*6.283, rr=Math.sqrt(Math.random())*sk.r; ZN.push({x:tx+Math.cos(aa)*rr,y:ty+Math.sin(aa)*rr,r:58,t:(sk.delay||.4)+i*.12,m:(sk.delay||.4),dmg,st,col,owner:'p',ox:tx,oy:ty}); } break; }
-    case 'lineaoe': { for(let i=0;i<sk.n;i++){ const dd=70+i*sk.gap; ZN.push({x:P.x+Math.cos(a)*dd,y:P.y+Math.sin(a)*dd,r:sk.r,t:.15+i*sk.delay,m:.3,dmg,st,col,owner:'p',ox:P.x,oy:P.y}); } break; }
-    case 'barrage': { ZN.push({x:P.x,y:P.y,r:sk.r,t:0,m:.1,dmg,st,col,owner:'p',pulses:sk.hits,iv:.11,ivT:0,follow:1,ox:P.x,oy:P.y}); break; }
-    case 'shield': { P.shield={abs:sk.abs*maxHP(),t:sk.dur,col}; FX.push({k:'ring',x:P.x,y:P.y,r:60,t:.4,m:.4,col}); break; }
-    case 'heal': { P.hp=Math.min(maxHP(),P.hp+maxHP()*sk.pct); snd('heal'); part(P.x,P.y-20,18,col,100,.7,4); txt(P.x,P.y-56,'+'+Math.floor(maxHP()*sk.pct),'#7aee7a'); break; }
-    case 'buff': { P.buff={dmg:sk.dmgm,spd:sk.spdm,t:sk.dur,col}; FX.push({k:'ring',x:P.x,y:P.y,r:90,t:.5,m:.5,col}); shake(.15); break; }
-    case 'summon': { for(let i=0;i<sk.n;i++){ AL.push({x:P.x+rnd(-50,50),y:P.y+rnd(-50,50),life:sk.dur,cd:rnd(0,.5),col,dmg:dmg}); } part(P.x,P.y,16,col,120,.5,4); break; }
-    case 'tp': { const d=Math.min(sk.range,dist(P.x,P.y,WMX,WMY)); let tx=P.x+Math.cos(a)*d, ty=P.y+Math.sin(a)*d; if(solidNear(tx,ty,14)){ tx=P.x; ty=P.y; } part(P.x,P.y,14,col,130,.4,4); P.x=clamp(tx,24,WW-24); P.y=clamp(ty,24,WH-24); P.inv=.4; FX.push({k:'ring',x:P.x,y:P.y,r:sk.r,t:.35,m:.35,col}); for(const e of enemiesIn(P.x,P.y,sk.r)) dealP(e,dmg,{st,col}); break; }
-    case 'pull': { FX.push({k:'swirl',x:P.x,y:P.y,r:sk.r,t:.6,m:.6,col}); for(const e of enemiesIn(P.x,P.y,sk.r)){ applyStatus(e,{pull:520},dmg,P.x,P.y); dealP(e,dmg,{col:sk.col}); } shake(.15); break; }
-  }
-}
-function m1(){
-  if(P.atkCd>0||P.dead||UI.panel||S!=='PLAY') return;
-  const a=aimA(), t=SV.tool, spd=P.buff.spd;
-  P.face=a; P.fx=Math.cos(a)>=0?1:-1; P.swing=.2;
-  if(t===1){
-    P.combo=P.comboT>0?(P.combo%4)+1:1; P.comboT=.8; const big=P.combo===4, d=meleeP()*P.buff.dmg*(big?1.8:.9);
-    FX.push({k:'cone',x:P.x,y:P.y,a,r:66,ang:1.75,t:.18,m:.18,col:big?'#ffd23f':'#fff3c0'});
-    for(const e of E){ if(e.dead||e.hidden) continue; const dd=dist(e.x,e.y,P.x,P.y); if(dd<66+e.r&&Math.abs(angDiff(Math.atan2(e.y-P.y,e.x-P.x),a))<.9) hitEnemy(e,d,{st:big?{knock:300}:{knock:90},ox:P.x,oy:P.y,col:'#ffd23f'}); }
-    P.atkCd=.3/spd; snd('swing'); P.lunge={a,t:.1,v:big?200:120};
-  } else if(t===2){
-    const w=SW[SV.eq.sword], d=swordP()*P.buff.dmg*.85, st=swordFx();
-    FX.push({k:'cone',x:P.x,y:P.y,a,r:w.rng,ang:w.arc*Math.PI/180,t:.2,m:.2,col:w.col,sw:1});
-    for(const e of E){ if(e.dead||e.hidden) continue; const dd=dist(e.x,e.y,P.x,P.y); if(dd<w.rng+e.r&&Math.abs(angDiff(Math.atan2(e.y-P.y,e.x-P.x),a))<w.arc*Math.PI/360) hitEnemy(e,d,{st:Object.assign({knock:80},st),ox:P.x,oy:P.y,col:w.col,life:(w.fx||{}).life}); }
-    P.atkCd=1/(w.spd*spd); snd('swing'); P.lunge={a,t:.08,v:90};
-  } else {
-    const j=SV.eq.jutsu; if(!j){ toast('Chưa trang bị nhẫn thuật! Mở túi đồ (I).','#ff9a6a'); P.atkCd=.5; return; }
-    if(P.ch<3){ P.atkCd=.3; return; } P.ch-=3; const jt=JT[j];
-    PR.push({x:P.x+Math.cos(a)*18,y:P.y-18+Math.sin(a)*18,vx:Math.cos(a)*520,vy:Math.sin(a)*520,r:11,dmg:jutsuP()*P.buff.dmg*.65,life:.8,pierce:0,hit:[],col:jt.col,shape:'orb',st:null,owner:'p',a});
-    P.atkCd=.42/spd; snd('zap');
-  }
+boss=null;
+
+safeSave();
+
 }
 
-// ================= HỆ THỐNG TÁC DỤNG =================
-function updFx(dt){
-  for(let i=ZN.length-1;i>=0;i--){
-    const z=ZN[i];
-    if(z.pulses){ if(z.follow&&z.owner==='p'){ z.x=P.x; z.y=P.y; } z.ivT-=dt; if(z.ivT<=0&&z.pulses>0){ z.pulses--; z.ivT=z.iv; FX.push({k:'ring',x:z.x,y:z.y,r:z.r,t:.15,m:.15,col:z.col}); for(const e of enemiesIn(z.x,z.y,z.r)) hitEnemy(e,z.dmg,{st:z.st,ox:z.x,oy:z.y,col:z.col,nomast:1}); shake(.05); } if(z.pulses<=0) ZN.splice(i,1); continue; }
-    if(!z.done){ z.t-=dt; if(z.t<=0){ z.done=true; z.life=.3;
-      if(z.owner==='p'){ for(const e of enemiesIn(z.x,z.y,z.r)) hitEnemy(e,z.dmg,{st:z.st,ox:z.ox!==undefined?z.ox:z.x,oy:z.oy!==undefined?z.oy:z.y,col:z.col}); }
-      else { const hit=z.line?segDist(P.x,P.y,z.x,z.y,z.x2,z.y2)<z.w/2+12:dist(P.x,P.y,z.x,z.y)<z.r+10; if(hit) dmgPlayer(z.dmg); }
-      FX.push({k:'burst',x:z.x,y:z.y,r:z.r,t:.3,m:.3,col:z.col,line:z.line,x2:z.x2,y2:z.y2,w:z.w}); part(z.x,z.y,8,z.col,150,.4,3); shake(.08); } }
-    else { z.life-=dt; if(z.life<=0) ZN.splice(i,1); }
-  }
-  for(let i=BM.length-1;i>=0;i--){ BM[i].t-=dt; if(BM[i].t<=0) BM.splice(i,1); }
-  for(let i=FX.length-1;i>=0;i--){ FX[i].t-=dt; if(FX[i].t<=0) FX.splice(i,1); }
-  for(let i=PA.length-1;i>=0;i--){ const p=PA[i]; p.l-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=.96; p.vy*=.96; if(p.l<=0) PA.splice(i,1); }
-  for(let i=TX.length-1;i>=0;i--){ TX[i].t-=dt; TX[i].y-=26*dt; if(TX[i].t<=0) TX.splice(i,1); }
-  for(let i=TOASTS.length-1;i>=0;i--){ TOASTS[i].t-=dt; if(TOASTS[i].t<=0) TOASTS.splice(i,1); }
-  if(LOOT){ LOOT.t-=dt; if(LOOT.t<=0) LOOT=null; }
-}
-function updProj(dt){
-  for(let i=PR.length-1;i>=0;i--){
-    const p=PR[i]; p.life-=dt;
-    if(p.homing&&p.owner==='p'){ let b=null,bd=380; for(const e of E){ if(e.dead||e.hidden) continue; const d=dist(e.x,e.y,p.x,p.y); if(d<bd){ bd=d; b=e; } } if(b){ const ta=Math.atan2(b.y-p.y,b.x-p.x), ca=Math.atan2(p.vy,p.vx), na=ca+clamp(angDiff(ta,ca),-4*dt,4*dt), sp=Math.hypot(p.vx,p.vy); p.vx=Math.cos(na)*sp; p.vy=Math.sin(na)*sp; } }
-    p.x+=p.vx*dt; p.y+=p.vy*dt;
-    if(p.tornado){ p.pt-=dt; if(p.pt<=0){ p.pt=p.pulse; for(const e of enemiesIn(p.x,p.y,p.r)){ hitEnemy(e,p.dmg,{st:{pull:120},ox:p.x,oy:p.y,col:p.col,nomast:1}); } } }
-    if(p.life<=0||p.x<0||p.y<0||p.x>WW||p.y>WH){ if(p.aoeHit&&p.owner==='p'&&p.life<=0) explodeP(p); PR.splice(i,1); continue; }
-    if(p.owner==='p'){
-      if(p.tornado) continue;
-      let gone=false;
-      for(const e of E){ if(e.dead||e.hidden||p.hit.indexOf(e.id)>=0) continue; if(dist(e.x,e.y,p.x,p.y-e.r*.6)<p.r+e.r){ p.hit.push(e.id); hitEnemy(e,p.dmg,{st:p.st,ox:p.x-p.vx*.05,oy:p.y-p.vy*.05,col:p.col}); if(p.aoeHit){ explodeP(p); gone=true; break; } if(p.pierce--<=0){ gone=true; break; } } }
-      if(gone) PR.splice(i,1);
-    } else {
-      if(dist(P.x,P.y-16,p.x,p.y)<p.r+10){ dmgPlayer(p.dmg); part(p.x,p.y,5,p.col,90,.3,3); PR.splice(i,1); }
-    }
-  }
-}
-function explodeP(p){ FX.push({k:'burst',x:p.x,y:p.y,r:p.aoeHit,t:.35,m:.35,col:p.col}); for(const e of enemiesIn(p.x,p.y,p.aoeHit)) hitEnemy(e,p.dmg*.6,{st:p.st,ox:p.x,oy:p.y,col:p.col,nomast:1}); shake(.12); snd('boom'); }
-function updAllies(dt){
-  for(let i=AL.length-1;i>=0;i--){ const a=AL[i]; a.life-=dt; if(a.life<=0){ part(a.x,a.y,8,a.col,90,.3,3); AL.splice(i,1); continue; }
-    let b=null,bd=420; for(const e of E){ if(e.dead||e.hidden) continue; const d=dist(e.x,e.y,a.x,a.y); if(d<bd){ bd=d; b=e; } }
-    const tx=b?b.x:P.x+Math.cos(i*1.7)*60, ty=b?b.y:P.y+Math.sin(i*1.7)*60, d=dist(a.x,a.y,tx,ty);
-    if(d>(b?36:50)){ const an=Math.atan2(ty-a.y,tx-a.x); a.x+=Math.cos(an)*230*dt; a.y+=Math.sin(an)*230*dt; a.fx=Math.cos(an)>=0?1:-1; a.walk=(a.walk||0)+dt*10; }
-    a.cd-=dt; if(b&&d<=b.r+40&&a.cd<=0){ a.cd=.7; hitEnemy(b,a.dmg,{col:a.col,nomast:1,st:{knock:60},ox:a.x,oy:a.y}); FX.push({k:'ring',x:a.x,y:a.y,r:30,t:.15,m:.15,col:a.col}); }
-  }
+// ========================= HIỆU ỨNG VÀ SÁT THƯƠNG =========================
+function particle(x,y,color,count=8){
+
+for(let i=0;
+
+i<count;
+
+i++){
+
+const a=rand(0,TAU),s=rand(35,180);
+
+particles.push({
+
+x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:rand(.2,.55),life:.55,color,r:rand(2,5)}
+
+);
+
 }
 
-// ================= AI KẺ ĐỊCH =================
-function enemyShoot(e,a,spd,dmg,col){ PR.push({x:e.x,y:e.y-e.r*.8,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,r:10,dmg,life:2.2,pierce:0,hit:[],col:col||'#ff6a6a',shape:'orb',owner:'e',a}); }
-function updEnemies(dt){
-  const safe=inSafe(P.x,P.y); let nb=null,nbd=900;
-  for(const e of E){
-    if(e.dead){ e.rs-=dt; if(e.rs<=0){ respawnEnemy(e); } continue; }
-    if(e.hitT>0) e.hitT-=dt;
-    const s=e.st;
-    if(s.burn){ s.burn.t-=dt; e.hp-=s.burn.dps*dt; e.bt=(e.bt||0)-dt; if(e.bt<=0){ e.bt=.5; txt(e.x,e.y-e.r*1.5,Math.ceil(s.burn.dps*.5),'#ff9a3a'); part(e.x,e.y-e.r,1,'#ff7a1a',40,.4,3); } if(s.burn.t<=0) delete s.burn; if(e.hp<=0){ killEnemy(e); continue; } }
-    for(const k of ['stun','freeze','root','slow']) if(s[k]){ s[k]-=dt; if(s[k]<=0) delete s[k]; }
-    if(Math.abs(e.kx)>1||Math.abs(e.ky)>1){ moveEnt(e,e.kx*dt,e.ky*dt,e.boss?4:10); e.kx*=.88; e.ky*=.88; }
-    const d=dist(e.x,e.y,P.x,P.y);
-    if(e.boss){ updBoss(e,dt,d,safe); if(!e.dead&&d<nbd&&d<900){ nbd=d; nb=e; } continue; }
-    if(s.stun||s.freeze) continue;
-    const df=e.def;
-    if(!P.dead&&!safe&&(d<300||e.aggro)) { e.aggro=true; } if(safe||P.dead||dist(e.x,e.y,e.hx,e.hy)>700||d>900){ e.aggro=false; }
-    const slow=s.slow?.55:1;
-    if(e.windT>0){ e.windT-=dt; if(e.windT<=0) enemyStrike(e,d); continue; }
-    if(e.dash>0){ e.dash-=dt; moveEnt(e,e.dx*dt,e.dy*dt,8); if(!P.dead&&dist(e.x,e.y,P.x,P.y)<e.r+16){ dmgPlayer(e.atk*1.2); e.dash=0; } continue; }
-    if(!e.aggro){ e.wt-=dt; if(e.wt<=0){ e.wt=rnd(1.5,4); const a=Math.random()*6.283, r=rnd(0,90); e.tx=e.hx+Math.cos(a)*r; e.ty=e.hy+Math.sin(a)*r; } if(e.tx!==undefined&&dist(e.x,e.y,e.tx,e.ty)>6&&!s.root){ const a=Math.atan2(e.ty-e.y,e.tx-e.x); moveEnt(e,Math.cos(a)*df.spd*.35*slow*dt,Math.sin(a)*df.spd*.35*slow*dt,10); e.face=Math.cos(a)>=0?1:-1; e.walk+=dt*5; }
-      else if(dist(e.x,e.y,e.hx,e.hy)>40&&!s.root){ const a=Math.atan2(e.hy-e.y,e.hx-e.x); moveEnt(e,Math.cos(a)*df.spd*.7*dt,Math.sin(a)*df.spd*.7*dt,10); } if(e.hp<e.mhp) e.hp=Math.min(e.mhp,e.hp+e.mhp*.02*dt); continue; }
-    e.cd-=dt; const a=Math.atan2(P.y-e.y,P.x-e.x); e.face=Math.cos(a)>=0?1:-1;
-    if(df.kind==='ranged'){
-      if(d>df.rng*.85&&!s.root){ moveEnt(e,Math.cos(a)*df.spd*slow*dt,Math.sin(a)*df.spd*slow*dt,10); e.walk+=dt*7; } else if(d<df.rng*.45&&!s.root){ moveEnt(e,-Math.cos(a)*df.spd*.8*slow*dt,-Math.sin(a)*df.spd*.8*slow*dt,10); e.walk+=dt*7; }
-      if(e.cd<=0&&d<df.rng){ e.windT=.5; e.windA=a; e.cd=df.cd*rnd(.9,1.2); }
-    } else if(df.kind==='charger'){
-      if(d>df.rng*.6&&!s.root){ moveEnt(e,Math.cos(a)*df.spd*.8*slow*dt,Math.sin(a)*df.spd*.8*slow*dt,10); e.walk+=dt*7; }
-      if(e.cd<=0&&d<df.rng){ e.windT=.7; e.windA=a; e.cd=df.cd*rnd(.9,1.3); }
-    } else {
-      if(d>df.rng*.8&&!s.root){ moveEnt(e,Math.cos(a)*df.spd*slow*dt,Math.sin(a)*df.spd*slow*dt,10); e.walk+=dt*8; }
-      if(e.cd<=0&&d<df.rng+10){ e.windT=.35; e.windA=a; e.cd=df.cd*rnd(.9,1.2); }
-    }
-  }
-  boss=nb;
 }
-function enemyStrike(e,d){
-  const df=e.def, a=e.windA;
-  if(df.kind==='ranged'){ enemyShoot(e,Math.atan2(P.y-e.y,P.x-e.x),270,e.atk*.9,e.type==='fire_nin'||e.type==='lava_beast'?'#ff7a1a':(e.type==='shadow'?'#9aa0c0':'#d8b46a')); snd('zap'); }
-  else if(df.kind==='charger'){ e.dash=.38; e.dx=Math.cos(a)*520; e.dy=Math.sin(a)*520; }
-  else { if(dist(e.x,e.y,P.x,P.y)<df.rng+24){ dmgPlayer(e.atk); const an=Math.atan2(P.y-e.y,P.x-e.x); P.kx=Math.cos(an)*180; P.ky=Math.sin(an)*180; } FX.push({k:'cone',x:e.x,y:e.y,a,r:df.rng,ang:1.4,t:.15,m:.15,col:'#ff8a8a'}); }
-}
-function respawnEnemy(e){
-  const z=ZONES[e.zone];
-  if(e.boss){ e.hp=e.mhp; e.dead=0; e.x=e.hx; e.y=e.hy; e.st={}; e.aggro=false; e.cd=2; e.mvT=2.5; e.pend=null; e.enr=false; return; }
-  if(e.minion){ const i=E.indexOf(e); if(i>=0) E.splice(i,1); return; }
-  const p=randSpawn(z); e.x=e.hx=p[0]; e.y=e.hy=p[1]; e.hp=e.mhp; e.dead=0; e.st={}; e.aggro=false; e.windT=0; e.dash=0;
-}
-function bossZone(e,o){ ZN.push(Object.assign({m:o.t,done:false,owner:'e',warn:1,col:'#ff3030'},o)); }
-function updBoss(e,dt,d,safe){
-  const b=e.def, s=e.st;
-  if(!e.aggro){ if(!safe&&!P.dead&&d<520) e.aggro=true; }
-  if(safe||P.dead||dist(e.x,e.y,e.hx,e.hy)>1100||d>1300){ if(e.aggro){ e.aggro=false; } }
-  if(!e.aggro){ if(dist(e.x,e.y,e.hx,e.hy)>30){ const a=Math.atan2(e.hy-e.y,e.hx-e.x); moveEnt(e,Math.cos(a)*e.spd*dt,Math.sin(a)*e.spd*dt,4); } e.hp=Math.min(e.mhp,e.hp+e.mhp*.05*dt); e.walk+=dt*3; return; }
-  if(s.stun||s.freeze){ return; }
-  if(!e.enr&&e.hp<e.mhp*.5){ e.enr=true; toast(e.name+' nổi cơn thịnh nộ!','#ff6a6a'); snd('boss'); shake(.4); }
-  const sp=e.spd*(e.enr?1.3:1)*(s.slow?.6:1), a=Math.atan2(P.y-e.y,P.x-e.x); e.face=Math.cos(a)>=0?1:-1; e.walk+=dt*6;
-  if(e.dash>0){ e.dash-=dt; moveEnt(e,e.dx*dt,e.dy*dt,4); return; }
-  if(e.pend){ e.pend.t-=dt; if(e.pend.t<=0){ const mv=e.pend.mv, pa=e.pend.a; e.pend=null; bossFire(e,mv,pa); } return; }
-  e.hitCd=(e.hitCd||0)-dt; if(d<e.r+22&&e.hitCd<=0&&!P.dead){ dmgPlayer(e.atk*.5); e.hitCd=1; const an=Math.atan2(P.y-e.y,P.x-e.x); P.kx=Math.cos(an)*240; P.ky=Math.sin(an)*240; }
-  if(d>e.r+45&&!s.root) moveEnt(e,Math.cos(a)*sp*dt,Math.sin(a)*sp*dt,4);
-  e.mvT-=dt; if(e.mvT<=0){ let mv=b.moves[Math.floor(Math.random()*b.moves.length)]; if(mv==='summon'&&E.filter(x=>x.minion&&!x.dead).length>=5) mv='slam'; bossCast(e,mv); e.mvT=(e.enr?1.8:2.7)*rnd(.9,1.2); }
-}
-function bossCast(e,mv){
-  const a=Math.atan2(P.y-e.y,P.x-e.x), d=e.atk;
-  if(mv==='slam'){ bossZone(e,{x:e.x+Math.cos(a)*30,y:e.y+Math.sin(a)*30,r:e.r*2+55,t:.9,dmg:d*1.8}); }
-  else if(mv==='nova'){ bossZone(e,{x:e.x,y:e.y,r:250,t:1.1,dmg:d*1.5}); }
-  else if(mv==='rain'){ for(let i=0;i<6;i++){ const aa=Math.random()*6.283, rr=Math.random()*150; bossZone(e,{x:P.x+Math.cos(aa)*rr,y:P.y+Math.sin(aa)*rr,r:68,t:.7+i*.22,dmg:d*1.1}); } }
-  else if(mv==='charge'){ const L=380; bossZone(e,{x:e.x,y:e.y,x2:e.x+Math.cos(a)*L,y2:e.y+Math.sin(a)*L,w:e.r*1.5,r:0,line:1,t:.85,dmg:d*1.6}); e.pend={t:.85,mv:'chargeGo',a}; return; }
-  else if(mv==='beam'){ const L=560; bossZone(e,{x:e.x,y:e.y,x2:e.x+Math.cos(a)*L,y2:e.y+Math.sin(a)*L,w:70,r:0,line:1,t:1.1,dmg:d*2.1}); }
-  else if(mv==='fan'||mv==='summon'){ e.pend={t:.6,mv,a}; FX.push({k:'ring',x:e.x,y:e.y,r:e.r+30,t:.6,m:.6,col:'#ffcc40'}); return; }
-  e.pend={t:.9,mv:'idle',a};
-}
-function bossFire(e,mv,pa){
-  if(mv==='chargeGo'){ e.dash=.3; e.dx=Math.cos(pa)*1250; e.dy=Math.sin(pa)*1250; return; }
-  const a=Math.atan2(P.y-e.y,P.x-e.x);
-  if(mv==='fan'){ const n=e.enr?9:7; for(let i=0;i<n;i++){ const aa=a+(i-(n-1)/2)*.17; enemyShoot(e,aa,300,e.atk*.7,'#ff8a3a'); } snd('zap'); }
-  else if(mv==='summon'){ const z=ZONES[e.zone]; for(let i=0;i<3;i++){ const t=z.mobs[i%2], m=mkEnemy(t,z.id,e.x+rnd(-80,80),e.y+rnd(-80,80),{minion:true,lvl:Math.max(1,mobLv(z.id,t)-2)}); m.aggro=true; m.rs=1; E.push(m); } part(e.x,e.y,20,'#ffcc40',150,.5,4); }
-}
-function updMinions(){ for(let i=E.length-1;i>=0;i--){ const e=E[i]; if(e.minion&&e.dead){ E.splice(i,1); } } }
 
-// ================= VÒNG LẶP CHƠI & HÀNH ĐỘNG =================
-function evade(){
-  if(P.dead||P.dashCd>0||P.dash) return;
-  let vx=(K.d||K.arrowright?1:0)-(K.a||K.arrowleft?1:0);
-  let vy=(K.s||K.arrowdown?1:0)-(K.w||K.arrowup?1:0);
-  const a=(vx||vy)?Math.atan2(vy,vx):aimA();
-  P.dash={vx:Math.cos(a)*850,vy:Math.sin(a)*850,t:.16,hit:[]};
-  P.dashCd=1.1; P.inv=Math.max(P.inv,.26); snd('dash'); part(P.x,P.y-12,10,'#cfe8ff',120,.35,3);
+function floatText(x,y,text,color='#fff'){
+
+floating.push({
+
+x,y,text,color,t:.85}
+
+);
+
 }
+
+function ring(x,y,r,color){
+
+effects.push({
+
+x,y,r,t:.32,life:.32,color,kind:'ring'}
+
+);
+
+}
+
+function damageEnemy(e,damage,options={
+
+}
+
+){
+
+if(!e||e.dead)return;
+
+let final=damage;
+
+if(Math.random()<.06){
+
+final*=1.7;
+
+save.stats.crit++;
+
+floatText(e.x,e.y-28,'CRIT!','#ffe36a');
+
+}
+
+e.hp-=final;
+
+e.flash=.13;
+
+if(options.burn)e.burn=3;
+
+if(options.slow)e.slow=2;
+
+if(options.stun)e.stun=.7;
+
+save.stats.damage+=Math.floor(final);
+
+floatText(e.x,e.y-18,'-'+fmt(final),options.color||'#fff');
+
+particle(e.x,e.y,options.color||'#fff',5);
+
+if(e.hp<=0)killEnemy(e);
+
+}
+
+function damagePlayer(amount){
+
+if(player.inv>0||gameOver)return;
+
+let d=amount;
+
+if(player.shield>0){
+
+const block=Math.min(player.shield,d*.55);
+
+player.shield-=block;
+
+d-=block;
+
+}
+
+player.hp-=d;
+
+player.inv=.55;
+
+shake=8;
+
+floatText(player.x,player.y-32,'-'+fmt(d),'#ff7777');
+
+if(player.hp<=0){
+
+player.hp=0;
+
+gameOver=true;
+
+save.stats.deaths++;
+
+safeSave();
+
+notify('Bạn đã bị đánh bại! Nhấn R để hồi sinh.');
+
+}
+
+}
+
+function nearestEnemy(x=player.x,y=player.y,max=500){
+
+let best=null,bd=max;
+
+for(const e of enemies.concat(boss?[boss]:[])){
+
+if(e.dead)continue;
+
+const d=Math.hypot(e.x-x,e.y-y);
+
+if(d<bd){
+
+bd=d;
+
+best=e;
+
+}
+
+}
+
+return best;
+
+}
+
+function hitTargets(x,y,r,dmg,opts={
+
+}
+
+){
+
+for(const e of enemies.concat(boss?[boss]:[])){
+
+if(!e.dead&&Math.hypot(e.x-x,e.y-y)<r+e.r)damageEnemy(e,dmg,opts);
+
+}
+
+}
+
+function attack(){
+
+if(player.attackCd>0||gameOver||paused||screen!=='game')return;
+
+const a=Math.atan2(input.mouse.y-player.y,input.mouse.x-player.x),s=swordData(),dmg=playerDamage();
+
+player.face=a;
+
+player.combo=(player.combo%4)+1;
+
+player.comboTimer=.8;
+
+player.attackCd=.34/s.speed;
+
+ring(player.x+Math.cos(a)*42,player.y+Math.sin(a)*42,s.range,s.color);
+
+for(const e of enemies.concat(boss?[boss]:[])){
+
+if(e.dead)continue;
+
+const d=Math.hypot(e.x-player.x,e.y-player.y),da=Math.atan2(e.y-player.y,e.x-player.x);
+
+if(d<s.range+e.r&&Math.abs(angleDiff(da,a))<.95){
+
+damageEnemy(e,dmg*(player.combo===4?1.8:1),{
+
+color:s.color,burn:s.effect==='burn',slow:s.effect==='slow',stun:s.effect==='stun'}
+
+);
+
+updateQuest('sword');
+
+}
+
+}
+
+}
+
+// ========================= KỸ NĂNG NHẪN THUẬT =========================
+function castSkill(key){
+
+if(gameOver||paused||screen!=='game')return;
+
+const base=SKILL_DATA[key],j=jutsuData(),cd=player.cooldowns[key]||0;
+
+if(cd>0)return;
+
+if(player.ch<base.cost){
+
+notify('Không đủ Chakra!');
+
+return;
+
+}
+
+player.ch-=base.cost;
+
+player.cooldowns[key]=base.cd;
+
+save.stats.skillUses++;
+
+const a=Math.atan2(input.mouse.y-player.y,input.mouse.x-player.x),dmg=playerDamage()*base.damage;
+
+const col=j.color;
+
+if(key==='z'){
+
+projectiles.push({
+
+x:player.x,y:player.y-10,vx:Math.cos(a)*470,vy:Math.sin(a)*470,r:15,damage:dmg*1.6,t:1.5,color:col,aoe:0,kind:'orb'}
+
+);
+
+}
+
+if(key==='x'){
+
+const tx=player.x+Math.cos(a)*155,ty=player.y+Math.sin(a)*155;
+
+ring(tx,ty,145,col);
+
+hitTargets(tx,ty,145,dmg*1.25,{
+
+color:col,burn:save.jutsu==='fire'}
+
+);
+
+}
+
+if(key==='c'){
+
+player.cloneTimer=9;
+
+player.clones=[{
+
+x:player.x-25,y:player.y+18,cd:.2}
+
+,{
+
+x:player.x+25,y:player.y+18,cd:.5}
+
+];
+
+notify('Ảnh phân thân hỗ trợ chiến đấu!');
+
+}
+
+if(key==='v'){
+
+player.buff=12;
+
+player.shield+=maxHp()*.18;
+
+player.hp=Math.min(maxHp(),player.hp+maxHp()*.18);
+
+player.ch=Math.min(maxChakra(),player.ch+20);
+
+ring(player.x,player.y,170,col);
+
+notify('Giải phóng sức mạnh '+j.name+'!');
+
+}
+
+ring(player.x,player.y,55,col);
+
+safeSave();
+
+}
+
 function usePotion(){
-  if(P.dead||SV.pot<=0) return;
-  if(P.hp>=maxHP()){ toast('Máu đã đầy!','#7aee7a'); return; }
-  SV.pot--; const h=Math.floor(maxHP()*.4); P.hp=Math.min(maxHP(),P.hp+h);
-  snd('heal'); txt(P.x,P.y-52,'+'+h+' HP','#7aee7a'); part(P.x,P.y-18,14,'#7aee7a',100,.5,3);
+
+if(save.potions<=0){
+
+notify('Bạn đã hết thuốc hồi máu.');
+
+return;
+
 }
-function interact(){
-  if(P.dead||!P.near) return;
-  const n=P.near; snd('ui');
-  if(n.type==='quest'){ UI.panel='quest'; UI.npc=n; }
-  else if(n.type==='shop'){ UI.panel='shop'; }
-  else if(n.type==='gacha'){ UI.panel='gacha'; UI.g=null; }
-  else if(n.type==='statue'){ UI.panel='tele'; }
+
+if(player.hp>=maxHp()){
+
+notify('HP đang đầy.');
+
+return;
+
 }
-function updPlay(dt){
-  GT+=dt; SV.play=(SV.play||0)+dt;
-  if(shakeT>0) shakeT=Math.max(0,shakeT-dt);
-  if(ZBAN){ ZBAN.t-=dt; if(ZBAN.t<=0) ZBAN=null; }
-  for(const k in P.cd) if(P.cd[k]>0) P.cd[k]=Math.max(0,P.cd[k]-dt);
-  if(P.atkCd>0) P.atkCd=Math.max(0,P.atkCd-dt);
-  if(P.dashCd>0) P.dashCd=Math.max(0,P.dashCd-dt);
-  if(P.comboT>0) P.comboT-=dt; else P.combo=0;
-  if(P.inv>0) P.inv-=dt;
-  if(P.hurtT>0) P.hurtT-=dt;
-  if(P.swing>0) P.swing-=dt;
-  if(P.buff.t>0){ P.buff.t-=dt; if(P.buff.t<=0){ P.buff.dmg=1; P.buff.spd=1; } }
-  if(P.shield.t>
+
+save.potions--;
+
+const heal=maxHp()*.42;
+
+player.hp=Math.min(maxHp(),player.hp+heal);
+
+floatText(player.x,player.y-38,'+'+fmt(heal),'#7ff0a2');
+
+particle(player.x,player.y,'#7ff0a2',15);
+
+safeSave();
+
+}
+
+function dodge(){
+
+if(player.dashCd>0||player.dash)return;
+
+let dx=(input.keys.d||input.keys.arrowright?1:0)-(input.keys.a||input.keys.arrowleft?1:0),dy=(input.keys.s||input.keys.arrowdown?1:0)-(input.keys.w||input.keys.arrowup?1:0);
+
+if(!dx&&!dy){
+
+dx=Math.cos(player.face);
+
+dy=Math.sin(player.face);
+
+}
+
+const l=Math.hypot(dx,dy)||1;
+
+player.dash={
+
+vx:dx/l*850,vy:dy/l*850,t:.18}
+
+;
+
+player.dashCd=1.2;
+
+player.inv=.35;
+
+particle(player.x,player.y,'#cdeaff',10);
+
+}
+
+// ========================= AI QUÁI THƯỜNG =========================
+function shootEnemy(e,a){
+
+projectiles.push({
+
+x:e.x,y:e.y,vx:Math.cos(a)*250,vy:Math.sin(a)*250,r:9,damage:e.atk*.8,t:2,color:'#ff7979',owner:'enemy'}
+
+);
+
+}
+
+function updateEnemies(dt){
+
+for(const e of enemies){
+
+if(e.dead)continue;
+
+e.flash=Math.max(0,e.flash-dt);
+
+e.stun=Math.max(0,e.stun-dt);
+
+e.slow=Math.max(0,e.slow-dt);
+
+e.burn=Math.max(0,e.burn-dt);
+
+if(e.burn>0&&Math.random()<dt*3)damageEnemy(e,4,{
+
+color:'#ff8645'}
+
+);
+
+if(e.stun>0)continue;
+
+const d=Math.hypot(player.x-e.x,player.y-e.y),a=Math.atan2(player.y-e.y,player.x-e.x),speed=e.speed*(e.slow>0?.55:1);
+
+e.aggro=d<420;
+
+if(!e.aggro){
+
+const homeD=Math.hypot(e.homeX-e.x,e.homeY-e.y);
+
+if(homeD>8){
+
+e.x+=Math.cos(Math.atan2(e.homeY-e.y,e.homeX-e.x))*speed*.35*dt;
+
+e.y+=Math.sin(Math.atan2(e.homeY-e.y,e.homeX-e.x))*speed*.35*dt;
+
+}
+
+continue;
+
+}
+
+e.cd-=dt;
+
+if(e.kind==='ranged'){
+
+if(d>e.range*.8){
+
+e.x+=Math.cos(a)*speed*dt;
+
+e.y+=Math.sin(a)*speed*dt;
+
+}
+
+if(e.cd<=0&&d<e.range){
+
+shootEnemy(e,a);
+
+e.cd=1.8;
+
+}
+
+}
+
+else if(e.kind==='charger'){
+
+if(d>55){
+
+e.x+=Math.cos(a)*speed*dt;
+
+e.y+=Math.sin(a)*speed*dt;
+
+}
+
+if(e.cd<=0&&d<230){
+
+e.x+=Math.cos(a)*240*dt;
+
+e.y+=Math.sin(a)*240*dt;
+
+e.cd=2;
+
+}
+
+}
+
+else if(d>e.range){
+
+e.x+=Math.cos(a)*speed*dt;
+
+e.y+=Math.sin(a)*speed*dt;
+
+}
+
+else if(e.cd<=0){
+
+damagePlayer(e.atk);
+
+e.cd=1.15;
+
+}
+
+}
+
+enemies=enemies.filter(e=>!e.dead);
+
+}
+
+// ========================= AI BOSS =========================
+function bossAttack(dt){
+
+if(!boss)return;
+
+boss.cd-=dt;
+
+boss.windup=Math.max(0,boss.windup-dt);
+
+const d=Math.hypot(player.x-boss.x,player.y-boss.y),a=Math.atan2(player.y-boss.y,player.x-boss.x);
+
+if(boss.hp<boss.maxHp*.5&&boss.phase===0){
+
+boss.phase=1;
+
+boss.speed*=1.3;
+
+boss.atk*=1.25;
+
+notify(boss.name+' bước vào trạng thái cuồng nộ!');
+
+ring(boss.x,boss.y,180,'#ff4242');
+
+}
+
+if(d>boss.r+50){
+
+boss.x+=Math.cos(a)*boss.speed*dt;
+
+boss.y+=Math.sin(a)*boss.speed*dt;
+
+}
+
+if(boss.cd<=0){
+
+const move=choose(boss.moves);
+
+boss.move=move;
+
+boss.windup=.7;
+
+boss.cd=boss.phase?2.2:3;
+
+ring(boss.x,boss.y,boss.r+30,'#ffdc68');
+
+}
+
+if(boss.move&&boss.windup<=0){
+
+const move=boss.move;
+
+boss.move=null;
+
+if(move==='slam'){
+
+hitTargets(boss.x,boss.y,160,boss.atk*1.5,{
+
+color:'#ff6a6a'}
+
+);
+
+}
+
+else if(move==='nova'){
+
+hitTargets(boss.x,boss.y,245,boss.atk*1.25,{
+
+color:'#ff5c8a'}
+
+);
+
+}
+
+else if(move==='fan'){
+
+for(let i=-3;
+
+i<=3;
+
+i++)shootEnemy(boss,a+i*.19);
+
+}
+
+else if(move==='rain'){
+
+for(let i=0;
+
+i<6;
+
+i++){
+
+const x=clamp(player.x+rand(-140,140),20,W-20),y=clamp(player.y+rand(-120,120),20,H-20);
+
+effects.push({
+
+x,y,r:52,t:.6,life:.6,color:'#ff6a6a',kind:'warning',damage:boss.atk}
+
+);
+
+}
+
+}
+
+else if(move==='beam'){
+
+effects.push({
+
+x:boss.x,y:boss.y,x2:boss.x+Math.cos(a)*500,y2:boss.y+Math.sin(a)*500,t:.5,life:.5,color:'#ff4b4b',kind:'beam',damage:boss.atk*1.8}
+
+);
+
+}
+
+else if(move==='charge'){
+
+boss.x=clamp(boss.x+Math.cos(a)*260,30,W-30);
+
+boss.y=clamp(boss.y+Math.sin(a)*260,30,H-30);
+
+if(d<320)damagePlayer(boss.atk*1.4);
+
+}
+
+else if(move==='summon'){
+
+for(let i=0;
+
+i<3;
+
+i++)enemies.push(spawnMob(choose(zoneById(save.zone).mobs),clamp(boss.x+rand(-100,100),30,W-30),clamp(boss.y+rand(-100,100),30,H-30),{
+
+minion:true}
+
+));
+
+}
+
+}
+
+if(boss.hp<=0)killBoss();
+
+}
+
+// ========================= ĐẠN, VÙNG SÁT THƯƠNG, HIỆU ỨNG =========================
+function updateProjectiles(dt){
+
+for(let i=projectiles.length-1;
+
+i>=0;
+
+i--){
+
+const p=projectiles[i];
+
+p.x+=p.vx*dt;
+
+p.y+=p.vy*dt;
+
+p.t-=dt;
+
+if(p.owner==='enemy'){
+
+if(Math.hypot(p.x-player.x,p.y-player.y)<p.r+12){
+
+damagePlayer(p.damage);
+
+projectiles.splice(i,1);
+
+continue;
+
+}
+
+}
+
+else{
+
+let hit=false;
+
+for(const e of enemies.concat(boss?[boss]:[])){
+
+if(!e.dead&&Math.hypot(p.x-e.x,p.y-e.y)<p.r+e.r){
+
+damageEnemy(e,p.damage,{
+
+color:p.color,burn:save.jutsu==='fire'}
+
+);
+
+if(p.aoe)hitTargets(p.x,p.y,p.aoe,p.damage*.55,{
+
+color:p.color}
+
+);
+
+hit=true;
+
+break;
+
+}
+
+}
+
+if(hit){
+
+projectiles.splice(i,1);
+
+continue;
+
+}
+
+}
+
+if(p.t<=0||p.x<-20||p.x>W+20||p.y<-20||p.y>H+20)projectiles.splice(i,1);
+
+}
+
+}
+
+function updateEffects(dt){
+
+for(let i=effects.length-1;
+
+i>=0;
+
+i--){
+
+const f=effects[i];
+
+f.t-=dt;
+
+if(f.kind==='warning'&&f.t<=0&&Math.hypot(player.x-f.x,player.y-f.y)<f.r+12)damagePlayer(f.damage);
+
+if(f.kind==='beam'&&f.t<=0){
+
+const d=segmentDistance(player.x,player.y,f.x,f.y,f.x2,f.y2);
+
+if(d<22)damagePlayer(f.damage);
+
+}
+
+if(f.t<=0)effects.splice(i,1);
+
+}
+
+for(let i=particles.length-1;
+
+i>=0;
+
+i--){
+
+const p=particles[i];
+
+p.x+=p.vx*dt;
+
+p.y+=p.vy*dt;
+
+p.vx*=.94;
+
+p.vy*=.94;
+
+p.t-=dt;
+
+if(p.t<=0)particles.splice(i,1);
+
+}
+
+for(let i=floating.length-1;
+
+i>=0;
+
+i--){
+
+floating[i].y-=30*dt;
+
+floating[i].t-=dt;
+
+if(floating[i].t<=0)floating.splice(i,1);
+
+}
+
+for(const d of drops)d.t-=dt;
+
+drops=drops.filter(d=>d.t>0);
+
+}
+
+function segmentDistance(px,py,x1,y1,x2,y2){
+
+const dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy||1,t=clamp(((px-x1)*dx+(py-y1)*dy)/l,0,1);
+
+return Math.hypot(px-(x1+dx*t),py-(y1+dy*t));
+
+}
+
+function updateDrops(){
+
+for(let i=drops.length-1;
+
+i>=0;
+
+i--){
+
+const d=drops[i];
+
+if(Math.hypot(player.x-d.x,player.y-d.y)<28){
+
+if(d.type==='potion'){
+
+save.potions++;
+
+notify('Nhặt được thuốc hồi máu!');
+
+}
+
+else{
+
+save.inventory.push({
+
+type:'material',id:'chakra_shard'}
+
+);
+
+addRyo(20);
+
+updateQuest('collect');
+
+notify('Nhặt được mảnh Chakra và 20 Ryo!');
+
+}
+
+drops.splice(i,1);
+
+safeSave();
+
+}
+
+}
+
+}
+
+// ========================= PHÂN THÂN HỖ TRỢ =========================
+function updateClones(dt){
+
+if(player.cloneTimer>0){
+
+player.cloneTimer-=dt;
+
+for(const c of player.clones){
+
+c.cd-=dt;
+
+const e=nearestEnemy(c.x,c.y,380);
+
+if(e){
+
+const a=Math.atan2(e.y-c.y,e.x-c.x),d=Math.hypot(e.x-c.x,e.y-c.y);
+
+if(d>35){
+
+c.x+=Math.cos(a)*190*dt;
+
+c.y+=Math.sin(a)*190*dt;
+
+}
+
+if(c.cd<=0&&d<55){
+
+damageEnemy(e,playerDamage()*.45,{
+
+color:'#cbdcff'}
+
+);
+
+c.cd=.8;
+
+}
+
+}
+
+}
+
+if(player.cloneTimer<=0)player.clones=[];
+
+}
+
+}
+
+// ========================= NPC, TƯƠNG TÁC, DỊCH CHUYỂN =========================
+function findNpc(){
+
+nearNpc=null;
+
+let best=60;
+
+for(const n of npcs){
+
+const d=Math.hypot(player.x-n.x,player.y-n.y);
+
+if(d<best){
+
+best=d;
+
+nearNpc=n;
+
+}
+
+}
+
+}
+
+function interactNpc(){
+
+if(!nearNpc){
+
+notify('Không có NPC ở gần.');
+
+return;
+
+}
+
+if(nearNpc.type==='quest')questMenu=true;
+
+if(nearNpc.type==='shop')shopMenu=true;
+
+if(nearNpc.type==='gacha')gachaMenu=true;
+
+if(nearNpc.type==='teleport')teleMenu=true;
+
+}
+
+function teleportZone(id){
+
+if(!save.unlocked.includes(id)){
+
+notify('Khu vực này chưa mở khóa.');
+
+return;
+
+}
+
+save.zone=id;
+
+resetZone();
+
+teleMenu=false;
+
+mapMenu=false;
+
+notify('Đã dịch chuyển đến '+ZONES[id].name);
+
+safeSave();
+
+}
+
+function nextZone(){
+
+const id=save.zone+1;
+
+if(id>=ZONES.length){
+
+notify('Bạn đã đến khu vực cuối cùng!');
+
+return;
+
+}
+
+if(!save.unlocked.includes(id)){
+
+notify('Hãy đánh bại Boss khu vực hiện tại trước.');
+
+return;
+
+}
+
+teleportZone(id);
+
+}
+
+// ========================= CỬA HÀNG VÀ GACHA =========================
+function buySword(id){
+
+const s=SWORDS[id];
+
+if(!s)return;
+
+if(save.ownedSwords.includes(id)){
+
+save.sword=id;
+
+notify('Đã trang bị '+s.name);
+
+safeSave();
+
+return;
+
+}
+
+if(save.ryo<s.price){
+
+notify('Không đủ Ryo!');
+
+return;
+
+}
+
+save.ryo-=s.price;
+
+save.ownedSwords.push(id);
+
+save.sword=id;
+
+notify('Mua thành công '+s.name);
+
+safeSave();
+
+}
+
+function buyPotion(){
+
+if(save.ryo<80){
+
+notify('Cần 80 Ryo để mua thuốc.');
+
+return;
+
+}
+
+save.ryo-=80;
+
+save.potions++;
+
+notify('Đã mua 1 thuốc hồi máu.');
+
+safeSave();
+
+}
+
+function buyJutsu(id){
+
+const j=JUTSUS[id];
+
+if(!j)return;
+
+if(save.ownedJutsu.includes(id)){
+
+save.jutsu=id;
+
+notify('Đã trang bị '+j.name);
+
+safeSave();
+
+return;
+
+}
+
+const cost=({
+
+lightning:650,wood:700,ice:1100,clone:1300,rasengan:2200,sage:2600,sharingan:5000,nine:6500}
+
+)[id]||400;
+
+if(save.ryo<cost){
+
+notify('Không đủ Ryo.');
+
+return;
+
+}
+
+save.ryo-=cost;
+
+save.ownedJutsu.push(id);
+
+save.jutsu=id;
+
+notify('Đã học '+j.name);
+
+safeSave();
+
+}
+
+function gacha(){
+
+const cost=350;
+
+if(save.ryo<cost){
+
+notify('Gacha cần 350 Ryo.');
+
+return;
+
+}
+
+save.ryo-=cost;
+
+save.gachaCount++;
+
+const rarity=randomRarity();
+
+const options=Object.keys(SWORDS).filter(k=>SWORDS[k].rarity===rarity);
+
+if(options.length){
+
+const id=choose(options);
+
+save.inventory.push({
+
+type:'sword',id}
+
+);
+
+notify('🎁 Gacha: '+SWORDS[id].name+' — '+RARITY[rarity].name);
+
+}
+
+else{
+
+const id=choose(Object.keys(JUTSUS));
+
+save.inventory.push({
+
+type:'jutsu',id}
+
+);
+
+notify('🎁 Gacha: '+JUTSUS[id].name);
+
+}
+
+safeSave();
+
+}
+
+// ========================= TÚI ĐỒ VÀ TRANG BỊ =========================
+function equipInventory(index){
+
+const item=save.inventory[index];
+
+if(!item)return;
+
+if(item.type==='sword'){
+
+if(!save.ownedSwords.includes(item.id))save.ownedSwords.push(item.id);
+
+save.sword=item.id;
+
+notify('Đã trang bị '+SWORDS[item.id].name);
+
+}
+
+else if(item.type==='jutsu'){
+
+if(!save.ownedJutsu.includes(item.id))save.ownedJutsu.push(item.id);
+
+save.jutsu=item.id;
+
+notify('Đã trang bị '+JUTSUS[item.id].name);
+
+}
+
+save.inventory.splice(index,1);
+
+safeSave();
+
+}
+
+function equipOwnedSword(id){
+
+if(!save.ownedSwords.includes(id))return;
+
+save.sword=id;
+
+notify('Đã trang bị '+SWORDS[id].name);
+
+safeSave();
+
+}
+
+function equipOwnedJutsu(id){
+
+if(!save.ownedJutsu.includes(id))return;
+
+save.jutsu=id;
+
+notify('Đã trang bị '+JUTSUS[id].name);
+
+safeSave();
+
+}
+
+// ========================= CẬP NHẬT GAME =========================
+function update(dt){
+
+if(paused||gameOver||screen!=='game')return;
+
+clock+=dt;
+
+save.playTime+=dt;
+
+player.attackCd=Math.max(0,player.attackCd-dt);
+
+player.dashCd=Math.max(0,player.dashCd-dt);
+
+player.inv=Math.max(0,player.inv-dt);
+
+player.comboTimer-=dt;
+
+if(player.comboTimer<=0)player.combo=0;
+
+player.buff=Math.max(0,player.buff-dt);
+
+player.shield=Math.max(0,player.shield-dt*3);
+
+player.ch=Math.min(maxChakra(),player.ch+dt*(4+(player.buff>0?4:0)));
+
+player.hp=Math.min(maxHp(),player.hp+dt*.4);
+
+for(const k of Object.keys(player.cooldowns))player.cooldowns[k]=Math.max(0,player.cooldowns[k]-dt);
+
+let dx=(input.keys.d||input.keys.arrowright?1:0)-(input.keys.a||input.keys.arrowleft?1:0),dy=(input.keys.s||input.keys.arrowdown?1:0)-(input.keys.w||input.keys.arrowup?1:0),len=Math.hypot(dx,dy)||1;
+
+const speed=player.baseSpeed*(player.buff>0?1.28:1);
+
+player.x=clamp(player.x+dx/len*speed*dt,20,W-20);
+
+player.y=clamp(player.y+dy/len*speed*dt,45,H-20);
+
+if(player.dash){
+
+player.x=clamp(player.x+player.dash.vx*dt,20,W-20);
+
+player.y=clamp(player.y+player.dash.vy*dt,20,H-20);
+
+player.dash.t-=dt;
+
+if(player.dash.t<=0)player.dash=null;
+
+}
+
+spawnTimer-=dt;
+
+if(spawnTimer<=0&&enemies.length<10){
+
+for(let i=0;
+
+i<2;
+
+i++)enemies.push(randomSpawn());
+
+spawnTimer=2.2;
+
+}
+
+if(!boss&&save.bosses<=save.zone&&save.kills>=(save.zone+1)*18&&bossSpawnedForZone!==save.zone){
+
+spawnBoss();
+
+bossSpawnedForZone=save.zone;
+
+}
+
+updateEnemies(dt);
+
+bossAttack(dt);
+
+updateProjectiles(dt);
+
+updateEffects(dt);
+
+updateClones(dt);
+
+updateDrops();
+
+findNpc();
+
+if(toastTime>0)toastTime-=dt;
+
+shake=Math.max(0,shake-dt*22);
+
+if(Math.floor(clock)%12===0)safeSave();
+
+}
+
+// ========================= VẼ HÌNH CƠ BẢN =========================
+function rect(x,y,w,h,color){
+
+ctx.fillStyle=color;
+
+ctx.fillRect(x,y,w,h);
+
+}
+
+function text(str,x,y,size=14,color='#fff',align='left'){
+
+ctx.fillStyle=color;
+
+ctx.font='bold '+size+'px Arial';
+
+ctx.textAlign=align;
+
+ctx.fillText(str,x,y);
+
+}
+
+function bar(x,y,w,h,value,max,color){
+
+rect(x,y,w,h,'#101722');
+
+rect(x,y,w*clamp(value/(max||1),0,1),h,color);
+
+ctx.strokeStyle='#ffffff88';
+
+ctx.strokeRect(x,y,w,h);
+
+}
+
+function drawNinja(x,y,color='#f39b48',scale=1,face=1){
+
+ctx.save();
+
+ctx.translate(x,y);
+
+ctx.scale(scale,scale);
+
+ctx.fillStyle='#171d2b';
+
+ctx.beginPath();
+
+ctx.ellipse(0,8,14,18,0,0,TAU);
+
+ctx.fill();
+
+rect(-12,-9,24,23,color);
+
+ctx.fillStyle='#e9bd9c';
+
+ctx.beginPath();
+
+ctx.arc(0,-19,12,0,TAU);
+
+ctx.fill();
+
+rect(-14,-30,28,8,'#202938');
+
+rect(-7,-27,14,3,'#cbd7e5');
+
+rect(-9,-20,5,3,'#17202c');
+
+rect(4,-20,5,3,'#17202c');
+
+ctx.strokeStyle='#e9bd9c';
+
+ctx.lineWidth=5;
+
+ctx.beginPath();
+
+ctx.moveTo(-10,1);
+
+ctx.lineTo(-18,13);
+
+ctx.moveTo(10,1);
+
+ctx.lineTo(18,13);
+
+ctx.stroke();
+
+ctx.restore();
+
+}
+
+function drawMob(e){
+
+ctx.save();
+
+ctx.translate(e.x,e.y);
+
+ctx.fillStyle=e.flash>0?'#fff':e.color;
+
+ctx.beginPath();
+
+ctx.arc(0,0,e.r,0,TAU);
+
+ctx.fill();
+
+ctx.fillStyle='#fff0a0';
+
+ctx.fillRect(-7,-5,4,3);
+
+ctx.fillRect(4,-5,4,3);
+
+ctx.restore();
+
+bar(e.x-e.r,e.y-e.r-10,e.r*2,5,e.hp,e.maxHp,'#ed6666');
+
+}
+
+function drawBoss(){
+
+if(!boss)return;
+
+ctx.fillStyle=boss.color;
+
+ctx.beginPath();
+
+ctx.arc(boss.x,boss.y,boss.r,0,TAU);
+
+ctx.fill();
+
+ctx.strokeStyle='#ffe08a';
+
+ctx.lineWidth=4;
+
+ctx.stroke();
+
+text(boss.name,boss.x,boss.y-boss.r-20,15,'#fff','center');
+
+bar(270,18,460,13,boss.hp,boss.maxHp,'#e83d53');
+
+text('BOSS',500,14,12,'#ffd5d5','center');
+
+if(boss.move)text('⚠ '+boss.move.toUpperCase(),boss.x,boss.y-boss.r-35,12,'#ffe06b','center');
+
+}
+
+function drawBackground(){
+
+const z=zoneById(save.zone);
+
+rect(0,0,W,H,z.bg);
+
+ctx.globalAlpha=.22;
+
+for(let x=0;
+
+x<W;
+
+x+=50){
+
+ctx.strokeStyle=z.accent;
+
+ctx.beginPath();
+
+ctx.moveTo(x,0);
+
+ctx.lineTo(x,H);
+
+ctx.stroke();
+
+}
+
+for(let y=0;
+
+y<H;
+
+y+=50){
+
+ctx.strokeStyle=z.accent;
+
+ctx.beginPath();
+
+ctx.moveTo(0,y);
+
+ctx.lineTo(W,y);
+
+ctx.stroke();
+
+}
+
+ctx.globalAlpha=1;
+
+for(let i=0;
+
+i<18;
+
+i++){
+
+const x=(i*173+53)%W,y=(i*97+75)%H;
+
+ctx.fillStyle=z.ground;
+
+ctx.beginPath();
+
+ctx.arc(x,y,9+(i%4)*3,0,TAU);
+
+ctx.fill();
+
+}
+
+for(const n of npcs){
+
+ctx.fillStyle=n.color;
+
+ctx.fillRect(n.x-11,n.y-20,22,34);
+
+ctx.fillStyle='#f2c6a0';
+
+ctx.beginPath();
+
+ctx.arc(n.x,n.y-25,10,0,TAU);
+
+ctx.fill();
+
+text(n.name,n.x,n.y+28,11,'#fff','center');
+
+}
+
+}
+
+function drawEffects(){
+
+for(const f of effects){
+
+ctx.globalAlpha=clamp(f.t/(f.life||.32),0,1);
+
+ctx.strokeStyle=f.color;
+
+ctx.lineWidth=f.kind==='warning'?3:5;
+
+ctx.beginPath();
+
+if(f.kind==='beam'){
+
+ctx.moveTo(f.x,f.y);
+
+ctx.lineTo(f.x2,f.y2);
+
+}
+
+else ctx.arc(f.x,f.y,f.r*(1.1-f.t/(f.life||.32)),0,TAU);
+
+ctx.stroke();
+
+ctx.globalAlpha=1;
+
+}
+
+for(const p of particles){
+
+ctx.globalAlpha=clamp(p.t/p.life,0,1);
+
+ctx.fillStyle=p.color;
+
+ctx.beginPath();
+
+ctx.arc(p.x,p.y,p.r,0,TAU);
+
+ctx.fill();
+
+ctx.globalAlpha=1;
+
+}
+
+for(const f of floating){
+
+text(f.text,f.x,f.y,13,f.color,'center');
+
+}
+
+for(const p of projectiles){
+
+ctx.fillStyle=p.color;
+
+ctx.shadowBlur=14;
+
+ctx.shadowColor=p.color;
+
+ctx.beginPath();
+
+ctx.arc(p.x,p.y,p.r,0,TAU);
+
+ctx.fill();
+
+ctx.shadowBlur=0;
+
+}
+
+for(const d of drops){
+
+text(d.type==='potion'?'🧪':'✦',d.x,d.y,17,'#fff','center');
+
+}
+
+}
+
+function drawHud(){
+
+rect(12,12,250,116,'#101722dd');
+
+text('🥷 Ninja cấp '+save.level,24,34,17,'#fff');
+
+bar(24,45,220,13,player.hp,maxHp(),'#ec5b68');
+
+text('HP '+fmt(player.hp)+' / '+fmt(maxHp()),26,56,11,'#fff');
+
+bar(24,70,220,11,player.ch,maxChakra(),'#4aa8ff');
+
+text('Chakra '+fmt(player.ch)+' / '+fmt(maxChakra()),26,81,11,'#fff');
+
+text('Ryo: '+fmt(save.ryo)+'   🧪 '+save.potions,24,108,13,'#ffdf91');
+
+rect(W-250,12,238,75,'#101722dd');
+
+text(zoneById(save.zone).name,W-22,35,15,'#fff','right');
+
+text('Hạ quái: '+save.kills+'   Boss: '+save.bosses,W-22,57,12,'#cbd8e8','right');
+
+text('Kiếm: '+swordData().name,W-22,76,11,swordData().color,'right');
+
+rect(12,H-45,360,31,'#101722dd');
+
+text('Z '+SKILL_DATA.z.cost+' Chakra  ·  X '+SKILL_DATA.x.cost+'  ·  C phân thân  ·  V biến thân',22,H-25,12,'#e4eaf4');
+
+if(nearNpc){
+
+rect(W/2-115,H-80,230,27,'#101722dd');
+
+text('Nhấn F để nói chuyện: '+nearNpc.name,W/2,H-61,12,'#ffe08a','center');
+
+}
+
+if(toastTime>0){
+
+rect(W/2-250,140,500,34,'#111827ee');
+
+text(toastText,W/2,162,15,'#ffe08a','center');
+
+}
+
+}
+
+// ========================= GIAO DIỆN CÁC BẢNG =========================
+function panel(title,subtitle){
+
+rect(150,70,700,510,'#111a29f2');
+
+ctx.strokeStyle='#d79d4c';
+
+ctx.lineWidth=2;
+
+ctx.strokeRect(150,70,700,510);
+
+text(title,500,108,25,'#ffcb78','center');
+
+text(subtitle,500,132,12,'#b9c7d8','center');
+
+text('ESC để đóng',820,96,11,'#b9c7d8','right');
+
+}
+
+function drawQuestMenu(){
+
+panel('📜 BẢNG NHIỆM VỤ','Chọn nhiệm vụ để nhận XP và Ryo');
+
+let y=178;
+
+QUESTS.forEach((q,i)=>{
+
+const done=save.questDone.includes(i),active=save.quest===i;
+
+rect(180,y-22,640,54,active?'#32435b':'#202d40');
+
+text((done?'✓ ':active?'▶ ':'')+q.title,195,y,15,done?'#8ee6a8':'#fff');
+
+text(q.desc,195,y+18,11,'#bdc9d8');
+
+text('XP '+q.rewardXP+' · '+q.rewardRyo+' Ryo',800,y,12,'#ffda87','right');
+
+if(!done&&!active)text('Nhấn '+(i+1),770,y+18,10,'#8acbff','right');
+
+y+=62;
+
+}
+
+);
+
+if(save.quest!==null){
+
+const q=QUESTS[save.quest];
+
+text('Đang làm: '+q.title+' ('+save.questProgress+'/'+q.target+')',500,550,14,'#9ed8ff','center');
+
+}
+
+}
+
+function drawInventory(){
+
+panel('🎒 TÚI ĐỒ','Chọn vật phẩm để trang bị');
+
+text('KIẾM ĐANG SỞ HỮU',190,175,14,'#ffd98c');
+
+let y=200;
+
+save.ownedSwords.forEach((id,i)=>{
+
+const s=SWORDS[id];
+
+rect(180,y-17,300,35,save.sword===id?'#3b4b5d':'#202d40');
+
+text((save.sword===id?'✓ ':'')+s.name,194,y+5,13,s.color);
+
+text('Nhấn '+(i+1),460,y+5,11,'#b8cce8','right');
+
+y+=42;
+
+}
+
+);
+
+text('NHẪN THUẬT',530,175,14,'#ffd98c');
+
+y=200;
+
+save.ownedJutsu.forEach((id,i)=>{
+
+const j=JUTSUS[id];
+
+rect(520,y-17,300,35,save.jutsu===id?'#3b4b5d':'#202d40');
+
+text((save.jutsu===id?'✓ ':'')+j.name,534,y+5,13,j.color);
+
+text('Nhấn '+(i+1),800,y+5,11,'#b8cce8','right');
+
+y+=42;
+
+}
+
+);
+
+text('Vật phẩm trong túi: '+save.inventory.length,500,545,13,'#cbd8e8','center');
+
+}
+
+function drawShop(){
+
+panel('🛒 CỬA HÀNG','Mua kiếm, nhẫn thuật và thuốc hồi máu');
+
+let y=174;
+
+text('KIẾM',190,y,14,'#ffd98c');
+
+y+=26;
+
+Object.entries(SWORDS).forEach(([id,s],i)=>{
+
+text((save.ownedSwords.includes(id)?'✓ ':'')+s.name,190,y,13,s.color);
+
+text(s.price+' Ryo  ·  nhấn '+(i+1),480,y,12,'#fff','right');
+
+y+=30;
+
+}
+
+);
+
+text('NHẪN THUẬT',540,174,14,'#ffd98c');
+
+y=200;
+
+Object.entries(JUTSUS).forEach(([id,j],i)=>{
+
+text((save.ownedJutsu.includes(id)?'✓ ':'')+j.name,540,y,12,j.color);
+
+text('nhấn '+String.fromCharCode(65+i),815,y,11,'#fff','right');
+
+y+=25;
+
+}
+
+);
+
+text('Thuốc hồi máu: 80 Ryo · nhấn P',540,535,12,'#a8efb7');
+
+}
+
+function drawGacha(){
+
+panel('🎰 GACHA VẬT PHẨM','350 Ryo / lượt · vật phẩm có độ hiếm khác nhau');
+
+text('THƯỜNG 58%   HIẾM 25%   QUÝ 11%   HUYỀN THOẠI 5%   THẦN THOẠI 1%',500,245,14,'#ffe0a1','center');
+
+text('Đã quay: '+save.gachaCount+' lần',500,300,17,'#fff','center');
+
+text('Nhấn G để quay một lượt',500,370,19,'#91d8ff','center');
+
+}
+
+function drawTeleport(){
+
+panel('🌀 DỊCH CHUYỂN','Chỉ có thể đến khu vực đã mở khóa');
+
+let y=190;
+
+ZONES.forEach((z,i)=>{
+
+const ok=save.unlocked.includes(i);
+
+rect(210,y-23,580,52,ok?'#263c4a':'#1a202b');
+
+text((ok?'✓ ':'🔒 ')+z.name,230,y+5,15,ok?'#fff':'#77808d');
+
+text(ok?'Nhấn '+(i+1):'Chưa mở khóa',770,y+5,12,ok?'#a9e5b7':'#87909e','right');
+
+y+=64;
+
+}
+
+);
+
+}
+
+function drawMap(){
+
+panel('🗺️ BẢN ĐỒ THẾ GIỚI','Các vùng được mở theo tiến trình đánh Boss');
+
+let y=190;
+
+ZONES.forEach((z,i)=>{
+
+const ok=save.unlocked.includes(i);
+
+rect(210,y-23,580,52,z.id===save.zone?'#40566a':'#263447');
+
+text(z.name,230,y+5,15,z.id===save.zone?'#ffe08a':'#fff');
+
+text('Cấp '+z.level[0]+'–'+z.level[1],600,y+5,12,'#b8c9dd');
+
+text(ok?'Đã mở':'Khóa',770,y+5,12,ok?'#8ee6a8':'#ff8b8b','right');
+
+y+=64;
+
+}
+
+);
+
+}
+
+function drawSettings(){
+
+panel('⚙️ CÀI ĐẶT','Tiến trình tự động lưu trong trình duyệt');
+
+text('Nhấn S để bật/tắt hiệu ứng âm thanh (bản mở rộng dùng âm thanh hình ảnh).',500,245,14,'#dbe6f3','center');
+
+text('Nhấn Delete để xóa dữ liệu và chơi lại từ đầu.',500,295,14,'#ff9b9b','center');
+
+text('Thời gian chơi: '+Math.floor(save.playTime/60)+' phút',500,360,14,'#ffe08a','center');
+
+}
+
+function drawPanels(){
+
+if(questMenu)drawQuestMenu();
+
+if(inventoryMenu)drawInventory();
+
+if(shopMenu)drawShop();
+
+if(gachaMenu)drawGacha();
+
+if(teleMenu)drawTeleport();
+
+if(mapMenu)drawMap();
+
+if(settingsMenu)drawSettings();
+
+if(paused||gameOver){
+
+rect(0,0,W,H,'#05080dcc');
+
+text(gameOver?'BẠN ĐÃ GỤC NGÃ':'TẠM DỪNG',W/2,H/2-18,36,'#fff','center');
+
+text(gameOver?'Nhấn R để hồi sinh · Tiến trình vẫn được lưu':'Nhấn P hoặc ESC để tiếp tục',W/2,H/2+22,16,'#ffe08a','center');
+
+}
+
+}
+
+// ========================= VẼ TOÀN BỘ KHUNG CHƠI =========================
+function render(){
+
+ctx.save();
+
+if(shake>0)ctx.translate(rand(-shake,shake),rand(-shake,shake));
+
+drawBackground();
+
+for(const e of enemies)drawMob(e);
+
+drawBoss();
+
+drawEffects();
+
+for(const c of player.clones)drawNinja(c.x,c.y,'#c5d9ff',.82);
+
+drawNinja(player.x,player.y,player.buff>0?'#ffc85a':'#f39b48',1);
+
+drawHud();
+
+ctx.restore();
+
+drawPanels();
+
+}
+
+function loop(t){
+
+const dt=Math.min(.033,(t-lastTime)/1000||0);
+
+lastTime=t;
+
+update(dt);
+
+render();
+
+requestAnimationFrame(loop);
+
+}
+
+// ========================= PHÍM ĐIỀU KHIỂN VÀ CHUỘT =========================
+function closePanels(){
+
+questMenu=inventoryMenu=mapMenu=shopMenu=gachaMenu=teleMenu=settingsMenu=false;
+
+}
+
+function keyDown(e){
+
+const k=e.key.toLowerCase();
+
+input.keys[k]=true;
+
+if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();
+
+if(k==='z'||k==='x'||k==='c'||k==='v')castSkill(k);
+
+if(k==='e')usePotion();
+
+if(k===' '){
+
+dodge();
+
+}
+
+if(k==='p')paused=!paused;
+
+if(k==='escape'){
+
+if(questMenu||inventoryMenu||mapMenu||shopMenu||gachaMenu||teleMenu||settingsMenu)closePanels();
+
+else paused=!paused;
+
+}
+
+if(k==='i'){
+
+closePanels();
+
+inventoryMenu=true;
+
+}
+
+if(k==='j'){
+
+closePanels();
+
+questMenu=true;
+
+}
+
+if(k==='m'){
+
+closePanels();
+
+mapMenu=true;
+
+}
+
+if(k==='f')interactNpc();
+
+if(k==='n')nextZone();
+
+if(k==='r'&&gameOver)revive();
+
+if(k==='g'&&gachaMenu)gacha();
+
+if(k==='s'&&settingsMenu)notify('Cài đặt âm thanh đã được cập nhật.');
+
+if(k==='delete'&&settingsMenu)resetGame();
+
+if(questMenu&&'123456'.includes(k))acceptQuest(Number(k)-1);
+
+if(inventoryMenu&&'123456789'.includes(k)){
+
+const i=Number(k)-1;
+
+if(i<save.ownedSwords.length)equipOwnedSword(save.ownedSwords[i]);
+
+else if(i- save.ownedSwords.length<save.ownedJutsu.length)equipOwnedJutsu(save.ownedJutsu[i-save.ownedSwords.length]);
+
+}
+
+if(teleMenu&&'123456'.includes(k))teleportZone(Number(k)-1);
+
+if(shopMenu&&'123456789'.includes(k)){
+
+const i=Number(k)-1,id=Object.keys(SWORDS)[i];
+
+if(id)buySword(id);
+
+}
+
+if(shopMenu&&'abcdefghi'.includes(k)){
+
+const id=Object.keys(JUTSUS)['abcdefghi'.indexOf(k)];
+
+if(id)buyJutsu(id);
+
+}
+
+if(shopMenu&&k==='p')buyPotion();
+
+}
+
+function keyUp(e){
+
+input.keys[e.key.toLowerCase()]=false;
+
+}
+
+function pointer(e){
+
+const r=canvas.getBoundingClientRect();
+
+input.mouse.x=(e.clientX-r.left)*W/r.width;
+
+input.mouse.y=(e.clientY-r.top)*H/r.height;
+
+}
+
+window.addEventListener('keydown',keyDown);
+
+window.addEventListener('keyup',keyUp);
+
+canvas.addEventListener('pointermove',pointer);
+
+canvas.addEventListener('pointerdown',e=>{
+
+pointer(e);
+
+input.mouse.down=true;
+
+if(!questMenu&&!inventoryMenu&&!shopMenu&&!gachaMenu&&!teleMenu&&!mapMenu&&!settingsMenu)attack();
+
+}
+
+);
+
+canvas.addEventListener('pointerup',()=>input.mouse.down=false);
+
+window.addEventListener('blur',()=>{
+
+input.keys=Object.create(null);
+
+input.mouse.down=false;
+
+}
+
+);
+
+// ========================= HỒI SINH, RESET, LƯU GAME =========================
+function revive(){
+
+gameOver=false;
+
+player.hp=maxHp()*.65;
+
+player.ch=maxChakra()*.5;
+
+player.x=500;
+
+player.y=330;
+
+player.inv=2;
+
+enemies=[];
+
+boss=null;
+
+spawnTimer=1;
+
+notify('Bạn đã hồi sinh tại điểm an toàn.');
+
+safeSave();
+
+}
+
+function resetGame(){
+
+if(!confirm('Xóa toàn bộ tiến trình và chơi lại?'))return;
+
+save=JSON.parse(JSON.stringify(DEFAULT_SAVE));
+
+player.hp=maxHp();
+
+player.ch=maxChakra();
+
+closePanels();
+
+resetZone();
+
+gameOver=false;
+
+safeSave();
+
+notify('Đã tạo hành trình mới.');
+
+}
+
+window.addEventListener('beforeunload',safeSave);
+
+setInterval(safeSave,5000);
+
+// ========================= NHÂN VẬT, HUYẾT KẾ VÀ BIẾN THÂN =========================
+const CHARACTERS={
+
+naruto:{
+name:'Naruto Uzumaki',color:'#f39b32',bonus:1.12,style:'Nhẫn thuật Rasengan và chakra Cửu Vĩ'}
+,
+sasuke:{
+name:'Sasuke Uchiha',color:'#6d91d9',bonus:1.18,style:'Sharingan, Chidori và Susanoo'}
+,
+kakashi:{
+name:'Kakashi Hatake',color:'#b8c5d8',bonus:1.1,style:'Ninja sao chép, Lôi Thiết và chiến thuật'}
+,
+itachi:{
+name:'Itachi Uchiha',color:'#bd5360',bonus:1.2,style:'Ảo thuật, Mangekyou Sharingan và Hắc Hỏa'}
+
+}
+;
+
+const AKATSUKI_BOSSES=[
+{
+name:'Pain (Thiên Đạo)',hp:14500,atk:125,color:'#b94d55',moves:['slam','nova','fan','beam'],reward:4500}
+,
+{
+name:'Itachi Uchiha',hp:17500,atk:145,color:'#a9324c',moves:['beam','fan','nova','rain'],reward:6000}
+,
+{
+name:'Kisame Hoshigaki',hp:20500,atk:165,color:'#397b9c',moves:['slam','charge','fan','rain'],reward:7200}
+,
+{
+name:'Obito Uchiha',hp:28000,atk:210,color:'#693c85',moves:['beam','charge','nova','summon'],reward:10000}
+
+];
+
+const STORY=[
+{
+title:'Chương 1 — Tốt nghiệp Học viện',desc:'Hạ 5 kẻ địch để chứng minh năng lực ninja.',kind:'kill',need:5,reward:180}
+,
+{
+title:'Chương 2 — Nhiệm vụ bảo vệ làng',desc:'Đánh bại 12 kẻ địch ở khu vực đầu tiên.',kind:'kill',need:12,reward:350}
+,
+{
+title:'Chương 3 — Kỳ thi Chunin',desc:'Đánh bại Boss đầu tiên.',kind:'boss',need:1,reward:600}
+,
+{
+title:'Chương 4 — Dấu vết Akatsuki',desc:'Đánh bại Pain trong trận Akatsuki Raid.',kind:'raid',need:1,reward:1200}
+,
+{
+title:'Chương 5 — Cuộc chiến nhẫn giả',desc:'Đánh bại Itachi, Kisame và Obito.',kind:'raid',need:3,reward:3500}
+
+];
+
+let currentCharacter='naruto',transformation='',eyeMode='',akatsukiIndex=0,raidDefeated=0,storyIndex=0,storyProgress=0,characterMenu=false;
+
+function characterData(){
+return CHARACTERS[currentCharacter]||CHARACTERS.naruto;
+}
+
+const basePlayerDamage=playerDamage;
+
+playerDamage=function(){
+let mult=characterData().bonus;
+if(transformation==='nine')mult*=1.8;
+if(transformation==='susanoo')mult*=1.65;
+if(eyeMode==='sharingan')mult*=1.18;
+if(eyeMode==='mangekyo')mult*=1.38;
+if(eyeMode==='rinnegan')mult*=1.55;
+return basePlayerDamage()*mult;
+}
+;
+
+function chooseCharacter(id){
+if(!CHARACTERS[id])return;
+currentCharacter=id;
+characterMenu=false;
+notify('Đã chọn nhân vật: '+CHARACTERS[id].name);
+}
+
+function activateTransformation(){
+if(transformation){
+transformation='';
+notify('Đã tắt biến thân.');
+return;
+}
+if(currentCharacter==='naruto'){
+transformation='nine';
+notify('🦊 Naruto giải phóng chakra Cửu Vĩ!');
+}
+else if(currentCharacter==='sasuke'||currentCharacter==='itachi'){
+transformation='susanoo';
+notify('🛡️ Susanoo được kích hoạt!');
+}
+else{
+transformation='sage';
+notify('Kích hoạt trạng thái chiến đấu đặc biệt!');
+}
+player.buff=16;
+player.shield+=maxHp()*.25;
+ring(player.x,player.y,210,'#ff9b42');
+}
+
+function cycleEye(){
+const modes=['','sharingan','mangekyo','rinnegan'];
+const i=modes.indexOf(eyeMode);
+eyeMode=modes[(i+1)%modes.length];
+notify(eyeMode?'Nhãn thuật: '+eyeMode.toUpperCase():'Đã tắt nhãn thuật.');
+player.ch=Math.max(0,player.ch-12);
+}
+
+function spawnAkatsuki(index=akatsukiIndex){
+if(boss){
+notify('Hãy hạ Boss hiện tại trước.');
+return;
+}
+if(index>=AKATSUKI_BOSSES.length){
+notify('Bạn đã hoàn thành toàn bộ Akatsuki Raid!');
+return;
+}
+const d=AKATSUKI_BOSSES[index];
+boss={
+id:'akatsuki_'+index,name:d.name,x:500,y:165,hp:d.hp,maxHp:d.hp,atk:d.atk,speed:95,r:46,color:d.color,cd:1.8,moves:d.moves,phase:0,windup:0,move:null,dead:false,raid:true,raidIndex:index,reward:d.reward}
+;
+notify('☁ AKATSUKI RAID: '+d.name+' xuất hiện!');
+}
+
+const oldKillBoss=killBoss;
+
+killBoss=function(){
+if(boss&&boss.raid){
+const defeated=boss;
+raidDefeated++;
+akatsukiIndex=Math.max(akatsukiIndex,defeated.raidIndex+1);
+addRyo(defeated.reward);
+gainXp(1800+defeated.raidIndex*900);
+updateQuest('boss');
+notify('Đã đánh bại '+defeated.name+'! +'+fmt(defeated.reward)+' Ryo');
+boss=null;
+storyEvent('raid');
+rollLoot();
+safeSave();
+return;
+}
+oldKillBoss();
+storyEvent('boss');
+}
+;
+
+function storyEvent(kind){
+if(storyIndex>=STORY.length)return;
+const q=STORY[storyIndex];
+if(q.kind!==kind)return;
+storyProgress++;
+if(storyProgress>=q.need){
+addRyo(q.reward);
+gainXp(q.reward);
+notify('📖 Hoàn thành '+q.title+'!');
+storyIndex++;
+storyProgress=0;
+safeSave();
+}
+}
+
+const oldKillEnemy=killEnemy;
+
+killEnemy=function(e){
+oldKillEnemy(e);
+storyEvent('kill');
+}
+;
+
+function drawCharacterMenu(){
+panel('🧑‍🎤 CHỌN NHÂN VẬT','F1 Naruto · F2 Sasuke · F3 Kakashi · F4 Itachi');
+let y=210;
+Object.entries(CHARACTERS).forEach(([id,ch],i)=>{
+rect(220,y-30,560,65,currentCharacter===id?'#3c536b':'#202d40');
+text('F'+(i+1)+'  '+ch.name,245,y,18,ch.color);
+text(ch.style,245,y+22,12,'#cbd8e8');
+y+=82;
+}
+);
+}
+
+function drawExtraHud(){
+text('Nhân vật: '+characterData().name,24,146,12,characterData().color);
+if(transformation)text('Biến thân: '+(transformation==='nine'?'CỬU VĨ':transformation==='susanoo'?'SUSANOO':'TIÊN THUẬT'),24,163,12,'#ffcf70');
+if(eyeMode)text('Nhãn thuật: '+eyeMode.toUpperCase(),24,180,11,'#ff6d7a');
+if(boss&&boss.raid)text('AKATSUKI RAID',500,42,12,'#f08a9b','center');
+if(storyIndex<STORY.length){
+const q=STORY[storyIndex];
+rect(W-290,H-105,278,48,'#101722dd');
+text(q.title,W-278,H-84,11,'#ffdc8a');
+text(q.desc,W-278,H-66,10,'#d5e1ef');
+}
+}
+
+const oldRender=render;
+
+render=function(){
+oldRender();
+drawExtraHud();
+if(characterMenu)drawCharacterMenu();
+}
+;
+
+const oldKeyDown=keyDown;
+
+keyDown=function(e){
+oldKeyDown(e);
+const k=e.key.toLowerCase();
+if(k==='h'){
+closePanels();
+characterMenu=!characterMenu;
+}
+if(k==='f1')chooseCharacter('naruto');
+if(k==='f2')chooseCharacter('sasuke');
+if(k==='f3')chooseCharacter('kakashi');
+if(k==='f4')chooseCharacter('itachi');
+if(k==='t')activateTransformation();
+if(k==='y')cycleEye();
+if(k==='b'&&!boss)spawnAkatsuki();
+if(characterMenu&&k==='escape')characterMenu=false;
+}
+;
+
+const oldClosePanels=closePanels;
+
+closePanels=function(){
+oldClosePanels();
+characterMenu=false;
+}
+;
+
+// ========================= KHỞI ĐỘNG =========================
+resetZone();
+
+player.hp=maxHp();
+
+player.ch=maxChakra();
+
+if(save.zone>0&&!save.unlocked.includes(save.zone))save.zone=0;
+
+notify('Chào mừng đến Ninja Chakra Online! Hãy gặp Trưởng Làng nhận nhiệm vụ.');
+
+requestAnimationFrame(loop);
+
+}
+
+)();
+
+</script></body></html>
+"""
+components.html(html,height=760,scrolling=False)
+st.markdown("### Hệ thống đã có trong bản mở rộng")
+st.write("• 6 khu vực, 12 loại quái và 6 Boss chính. • 10 thanh kiếm, 12 nhẫn thuật, 5 bậc độ hiếm. • Chọn Naruto/Sasuke/Kakashi/Itachi, Cửu Vĩ, Susanoo, Sharingan/Mangekyou/Rinnegan. • Akatsuki Raid: Pain, Itachi, Kisame, Obito. • Nhiệm vụ cốt truyện, NPC, shop, gacha, dịch chuyển, túi đồ và lưu tiến trình.")
+st.caption("Fan-made game lấy cảm hứng từ thế giới ninja/Naruto; không phải sản phẩm chính thức.")
