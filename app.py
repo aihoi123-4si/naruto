@@ -11,8 +11,8 @@ small,.stCaption{color:#b9c7d8}
 </style>
 """,unsafe_allow_html=True)
 st.markdown("# 🥷 NINJA CHAKRA ONLINE — EXPANDED EDITION")
-st.caption("Bản mở rộng dựa trên cấu trúc code bạn gửi: bản đồ 6 khu, quái/Boss, kiếm, nhẫn thuật, nhiệm vụ, NPC, shop, gacha, túi đồ và lưu tiến trình.")
-st.info("Điều khiển: WASD di chuyển · Chuột trái đánh · Z/X/C/V kỹ năng · Space né · E thuốc · F NPC · I túi đồ · J nhiệm vụ · M bản đồ · P tạm dừng · N vùng tiếp theo · H chọn nhân vật · F1–F4 đổi Naruto/Sasuke/Kakashi/Itachi · T biến thân Cửu Vĩ/Susanoo · Y đổi Sharingan/Mangekyou/Rinnegan · B gọi Boss Akatsuki.")
+st.caption("Chiến dịch Naruto → Naruto Shippuden theo 12 chương cốt truyện, nhiệm vụ phải được nhận trước khi kẻ địch xuất hiện.")
+st.info("Điều khiển: J mở nhiệm vụ · phím 0 nhận nhiệm vụ cốt truyện · WASD di chuyển · Chuột trái đánh · Z/X/C/V kỹ năng · Space né · E thuốc · F NPC · I túi đồ · J nhiệm vụ · M bản đồ · P tạm dừng · N vùng tiếp theo · H chọn nhân vật · F1–F4 đổi Naruto/Sasuke/Kakashi/Itachi · T biến thân Cửu Vĩ/Susanoo · Y đổi Sharingan/Mangekyou/Rinnegan · B gọi Boss Akatsuki.")
 
 html = r"""
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -440,6 +440,23 @@ name:'Thiên Tôn Mây',hp:32000,atk:230,speed:102,color:'#b8c9ff',moves:['beam'
 ;
 
 // ========================= DỮ LIỆU NHIỆM VỤ =========================
+// ========================= CHIẾN DỊCH THEO MẠCH TRUYỆN NARUTO =========================
+// Các chương được chia theo những cột mốc lớn của Naruto và Naruto Shippuden.
+const CAMPAIGN=[
+{arc:'NARUTO',title:'Ngày đầu làm Genin',desc:'Nhận nhiệm vụ đầu tiên tại Làng Lá, làm quen với đội 7.',kind:'kill',target:3,zone:0},
+{arc:'NARUTO',title:'Nhiệm vụ Sóng Quốc',desc:'Bảo vệ Tazuna và đối đầu những ninja đánh thuê.',kind:'boss',target:1,zone:0},
+{arc:'NARUTO',title:'Kỳ thi Chuunin',desc:'Vượt qua vòng sinh tồn trong Rừng Tử Thần.',kind:'kill',target:8,zone:1},
+{arc:'NARUTO',title:'Cuộc xâm lăng Làng Lá',desc:'Bảo vệ làng trước cuộc tấn công của địch.',kind:'boss',target:1,zone:1},
+{arc:'NARUTO',title:'Truy tìm Tsunade',desc:'Rèn luyện Rasengan và tìm kiếm Hokage Đệ Ngũ.',kind:'kill',target:10,zone:2},
+{arc:'NARUTO',title:'Giải cứu Sasuke',desc:'Truy đuổi nhóm ninja âm thanh và đối đầu thủ lĩnh.',kind:'boss',target:1,zone:2},
+{arc:'SHIPPUDEN',title:'Giải cứu Kazekage',desc:'Giải cứu Gaara khỏi tổ chức Akatsuki.',kind:'boss',target:1,zone:2},
+{arc:'SHIPPUDEN',title:'Cầu Tenchi và Orochimaru',desc:'Điều tra căn cứ Orochimaru, kiểm soát sức mạnh Cửu Vĩ.',kind:'kill',target:12,zone:3},
+{arc:'SHIPPUDEN',title:'Hidan và Kakuzu',desc:'Đối đầu hai thành viên nguy hiểm của Akatsuki.',kind:'boss',target:1,zone:3},
+{arc:'SHIPPUDEN',title:'Cuộc tấn công của Pain',desc:'Bảo vệ Làng Lá trước sức mạnh Lục Đạo Pain.',kind:'boss',target:1,zone:4},
+{arc:'SHIPPUDEN',title:'Đại chiến Ninja lần thứ tư',desc:'Chiến đấu trên chiến trường liên minh Ngũ Đại Quốc.',kind:'kill',target:18,zone:5},
+{arc:'SHIPPUDEN',title:'Trận chiến cuối cùng',desc:'Đối đầu Madara, Kaguya và khép lại hành trình Naruto.',kind:'boss',target:1,zone:5}
+];
+
 const QUESTS=[
 {
 
@@ -475,7 +492,7 @@ title:'Kiếm sĩ tập sự',kind:'sword',target:10,rewardXP:260,rewardRyo:220,
 // ========================= DỮ LIỆU LƯU =========================
 const DEFAULT_SAVE={
 
-level:1,xp:0,ryo:250,kills:0,bosses:0,zone:0,potions:5,unlocked:[0],ownedSwords:['kunai'],ownedJutsu:['fire','water','earth','wind'],sword:'kunai',jutsu:'fire',inventory:[],quest:null,questProgress:0,questDone:[],gachaCount:0,playTime:0,settings:{
+level:1,xp:0,ryo:250,kills:0,bosses:0,zone:0,potions:5,storyIndex:0,storyAccepted:false,storyProgress:0,unlocked:[0],ownedSwords:['kunai'],ownedJutsu:['fire','water','earth','wind'],sword:'kunai',jutsu:'fire',inventory:[],quest:null,questProgress:0,questDone:[],gachaCount:0,playTime:0,settings:{
 
 music:false,sfx:true}
 
@@ -498,6 +515,7 @@ let save=Object.assign({
 );
 
 for(const k of Object.keys(DEFAULT_SAVE))if(save[k]===undefined)save[k]=DEFAULT_SAVE[k];
+if(save.storyIndex===undefined)save.storyIndex=0;if(save.storyAccepted===undefined)save.storyAccepted=false;if(save.storyProgress===undefined)save.storyProgress=0;
 
 let player={
 
@@ -572,7 +590,7 @@ id:Math.random().toString(36).slice(2),type,name:d.name,x,y,hp:d.hp*scale,maxHp:
 
 function spawnBoss(){
 
-if(boss||save.bosses<=save.zone-1)return;
+if(boss)return;
 
 const d=BOSSES[zoneById(save.zone).boss];
 
@@ -674,6 +692,24 @@ function addRyo(n){
 save.ryo+=Math.floor(n);
 
 safeSave()}
+
+function currentStory(){return CAMPAIGN[clamp(save.storyIndex,0,CAMPAIGN.length-1)];}
+function progressStory(kind,amount=1){
+ if(!save.storyAccepted||save.storyIndex>=CAMPAIGN.length)return;
+ const ch=currentStory();if(ch.kind!==kind)return;
+ save.storyProgress+=amount;
+ if(save.storyProgress>=ch.target){
+  save.storyAccepted=false;save.storyProgress=0;
+  if(save.storyIndex<CAMPAIGN.length-1){save.storyIndex++;notify('📖 Hoàn thành chương! Đã mở: '+currentStory().title+' — nhấn J rồi phím 0 để nhận nhiệm vụ tiếp theo.');}
+  else{save.storyIndex=CAMPAIGN.length;notify('🏆 HOÀN THÀNH HÀNH TRÌNH NARUTO SHIPPUDEN!');}
+ }
+ safeSave();
+}
+function acceptStory(){
+ if(save.storyIndex>=CAMPAIGN.length){notify('Bạn đã hoàn thành toàn bộ cốt truyện!');return;}
+ if(save.storyAccepted){notify('Bạn đang thực hiện nhiệm vụ cốt truyện.');return;}
+ save.storyAccepted=true;save.storyProgress=0;const targetZone=currentStory().zone;if(targetZone!==save.zone){save.zone=targetZone;if(!save.unlocked.includes(targetZone))save.unlocked.push(targetZone);resetZone();player.x=500;player.y=330;setupNpcs();bossSpawnedForZone=-1;}notify('📜 Đã nhận nhiệm vụ: '+currentStory().title);safeSave();
+}
 
 function updateQuest(kind,amount=1){
 
@@ -812,6 +848,7 @@ addRyo(e.ryo);
 dropLoot(e.x,e.y);
 
 updateQuest('kill');
+progressStory('kill');
 
 if(Math.random()<.035)rollLoot();
 
@@ -834,6 +871,7 @@ addRyo(reward);
 gainXp(500+save.zone*450);
 
 updateQuest('boss');
+progressStory('boss');
 
 notify('🏆 ĐÃ HẠ BOSS! +'+fmt(reward)+' Ryo');
 
@@ -2063,7 +2101,7 @@ if(player.dash.t<=0)player.dash=null;
 
 spawnTimer-=dt;
 
-if(spawnTimer<=0&&enemies.length<10){
+if(save.storyAccepted&&currentStory().kind==='kill'&&spawnTimer<=0&&enemies.length<10){
 
 for(let i=0;
 
@@ -2075,11 +2113,11 @@ spawnTimer=2.2;
 
 }
 
-if(!boss&&save.bosses<=save.zone&&save.kills>=(save.zone+1)*18&&bossSpawnedForZone!==save.zone){
+if(save.storyAccepted&&currentStory().kind==='boss'&&!boss&&bossSpawnedForZone!==save.storyIndex){
 
 spawnBoss();
 
-bossSpawnedForZone=save.zone;
+bossSpawnedForZone=save.storyIndex;
 
 }
 
@@ -2361,9 +2399,14 @@ text('ESC để đóng',820,96,11,'#b9c7d8','right');
 
 function drawQuestMenu(){
 
-panel('📜 BẢNG NHIỆM VỤ','Chọn nhiệm vụ để nhận XP và Ryo');
-
-let y=178;
+panel('📜 BẢNG NHIỆM VỤ','Chiến dịch Naruto → Naruto Shippuden · nhận nhiệm vụ trước khi chiến đấu');
+if(save.storyIndex<CAMPAIGN.length){const ch=currentStory();
+ rect(170,145,660,92,save.storyAccepted?'#254b45':'#3b3448');
+ text('CỐT TRUYỆN '+(save.storyIndex+1)+'/'+CAMPAIGN.length+' · '+ch.arc,190,165,11,'#ffd27e');
+ text(ch.title,190,188,17,'#fff');text(ch.desc,190,207,11,'#c9d7e8');
+ text(save.storyAccepted?'ĐANG LÀM '+save.storyProgress+'/'+ch.target:'NHẤN PHÍM 0 ĐỂ NHẬN',800,185,12,save.storyAccepted?'#8ff0b2':'#ffd27e','right');
+}else{text('✓ ĐÃ HOÀN THÀNH TOÀN BỘ CỐT TRUYỆN',500,180,18,'#8ff0b2','center');}
+let y=270;
 
 QUESTS.forEach((q,i)=>{
 
@@ -2699,6 +2742,7 @@ if(k==='s'&&settingsMenu)notify('Cài đặt âm thanh đã được cập nhậ
 
 if(k==='delete'&&settingsMenu)resetGame();
 
+if(questMenu&&k==='0')acceptStory();
 if(questMenu&&'123456'.includes(k))acceptQuest(Number(k)-1);
 
 if(inventoryMenu&&'123456789'.includes(k)){
@@ -2966,6 +3010,7 @@ akatsukiIndex=Math.max(akatsukiIndex,defeated.raidIndex+1);
 addRyo(defeated.reward);
 gainXp(1800+defeated.raidIndex*900);
 updateQuest('boss');
+progressStory('boss');
 notify('Đã đánh bại '+defeated.name+'! +'+fmt(defeated.reward)+' Ryo');
 boss=null;
 storyEvent('raid');
@@ -3014,6 +3059,8 @@ y+=82;
 }
 
 function drawExtraHud(){
+if(save.storyIndex<STORY.length){const ch=currentStory();rect(12,12,365,48,'#101a2bdc');text('CHƯƠNG '+(save.storyIndex+1)+' · '+ch.arc,24,30,10,'#ffd27e');text(ch.title,24,48,13,'#fff');text(save.storyAccepted?(save.storyProgress+'/'+ch.target):'NHẤN J ĐỂ NHẬN NHIỆM VỤ',365,48,10,'#9ed8ff','right');}else{text('🏆 CỐT TRUYỆN ĐÃ HOÀN THÀNH',24,28,13,'#ffd27e');}
+
 text('Nhân vật: '+characterData().name,24,146,12,characterData().color);
 if(transformation)text('Biến thân: '+(transformation==='nine'?'CỬU VĨ':transformation==='susanoo'?'SUSANOO':'TIÊN THUẬT'),24,163,12,'#ffcf70');
 if(eyeMode)text('Nhãn thuật: '+eyeMode.toUpperCase(),24,180,11,'#ff6d7a');
@@ -3086,3 +3133,4 @@ components.html(html,height=760,scrolling=False)
 st.markdown("### Hệ thống đã có trong bản mở rộng")
 st.write("• 6 khu vực, 12 loại quái và 6 Boss chính. • 10 thanh kiếm, 12 nhẫn thuật, 5 bậc độ hiếm. • Chọn Naruto/Sasuke/Kakashi/Itachi, Cửu Vĩ, Susanoo, Sharingan/Mangekyou/Rinnegan. • Akatsuki Raid: Pain, Itachi, Kisame, Obito. • Nhiệm vụ cốt truyện, NPC, shop, gacha, dịch chuyển, túi đồ và lưu tiến trình.")
 st.caption("Fan-made game lấy cảm hứng từ thế giới ninja/Naruto; không phải sản phẩm chính thức.")
+
