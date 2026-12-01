@@ -18,10 +18,13 @@ html = r"""
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#0b111b;color:#eef5ff;font-family:Arial,sans-serif}
-#shell{max-width:1120px;margin:0 auto;padding:8px}#game{width:100%;height:auto;display:block;border:1px solid #e8c17b;border-radius:18px;background:#172b25;touch-action:none;cursor:crosshair;box-shadow:0 18px 55px #000b,0 0 0 5px #ffffff0a;image-rendering:auto}
+#shell{max-width:1120px;margin:0 auto;padding:8px;position:relative}#game{width:100%;height:auto;display:block;border:1px solid #e8c17b;border-radius:18px;background:#172b25;touch-action:none;cursor:crosshair;box-shadow:0 18px 55px #000b,0 0 0 5px #ffffff0a;image-rendering:auto}
 #shell{filter:drop-shadow(0 8px 24px #0008)}
 #help{padding:9px;text-align:center;color:#b9c7d8;font-size:12px;line-height:1.7}
-</style></head><body><div id="shell"><canvas id="game" width="1000" height="650" tabindex="0" aria-label="Naruto game"></canvas><div id="help">BẤM VÀO KHUNG GAME 1 LẦN · SPACE bắt đầu/tiếp tục · WASD hoặc chạm màn hình để di chuyển · E tương tác · J chọn tập · M nhạc</div></div><script>
+#menuButtons{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px 8px 4px}
+.menuBtn{border:1px solid #f5cc83;border-radius:12px;padding:13px 24px;color:#fff;font-weight:900;letter-spacing:.5px;background:linear-gradient(135deg,#d96a2b,#8c251f);box-shadow:0 7px 20px #0008;cursor:pointer;font-size:15px}
+.menuBtn.secondary{background:linear-gradient(135deg,#344f70,#17283d)}.menuBtn:hover{filter:brightness(1.2);transform:translateY(-1px)}
+</style></head><body><div id="shell"><canvas id="game" width="1000" height="650" tabindex="0" aria-label="Naruto game"></canvas><div id="menuButtons"><button class="menuBtn" id="startBtn">⚔ BẮT ĐẦU CHƠI</button><button class="menuBtn secondary" id="episodeBtn">📜 CHỌN TẬP</button><button class="menuBtn" id="playEpisodeBtn" style="display:none">▶ VÀO MÀN CHƠI</button></div><div id="help">BẤM VÀO KHUNG GAME 1 LẦN · SPACE bắt đầu/tiếp tục · WASD hoặc chạm màn hình để di chuyển · E tương tác · J chọn tập · M nhạc</div></div><script>
 
 (()=>{
 
@@ -3237,7 +3240,17 @@ function drawEpisodeScene(){
  text('BẤM / CHẠM để di chuyển  ·  WASD / ←↑↓→ di chuyển  ·  E tương tác  ·  SPACE hành động  ·  ESC chọn tập',W/2,638,12,'#dbe6ee','center');
 }
 function drawEpisodeScreen(){
- if(startScreen){rect(0,0,W,H,'#101d2b');const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#294e65');g.addColorStop(.55,'#17283a');g.addColorStop(1,'#101521');rect(0,0,W,H,g);for(let i=0;i<35;i++){const x=(i*113+clock*10)%W,y=(i*67)%H;ctx.fillStyle='#ffffff18';ctx.beginPath();ctx.arc(x,y,1+i%3,0,TAU);ctx.fill();}text('NARUTO',W/2,150,24,'#f3bd71','center');text('THE NINJA CHRONICLES',W/2,215,42,'#fff','center');text('HÀNH TRÌNH PHIÊU LƯU THEO TỪNG TẬP',W/2,260,16,'#bcd4e8','center');rect(310,335,380,76,'#b56b32');ctx.strokeStyle='#ffe0a3';ctx.lineWidth=2;ctx.strokeRect(310,335,380,76);text('NHẤN SPACE ĐỂ VÀO GAME',W/2,382,21,'#fff','center');text('220 tập Naruto · 500 tập Naruto Shippuden',W/2,470,15,'#f3bd71','center');text('WASD di chuyển · E tương tác · SPACE hành động',W/2,520,14,'#d1dfeb','center');return;}
+ if(startScreen){
+  const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#101b35');g.addColorStop(.48,'#38202d');g.addColorStop(1,'#090f1d');rect(0,0,W,H,g);
+  for(let i=0;i<55;i++){const x=(i*113+clock*13)%W,y=(i*67)%H;ctx.fillStyle='#ffffff20';ctx.beginPath();ctx.arc(x,y,1+i%3,0,TAU);ctx.fill();}
+  // Họa tiết chakra và mắt Sharingan cách điệu
+  function sharingan(cx,cy,r,rot){ctx.save();ctx.translate(cx,cy);ctx.rotate(rot);ctx.shadowColor='#ff263b';ctx.shadowBlur=24;ctx.fillStyle='#b90f27';ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#170b18';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle='#f3c6ad';ctx.beginPath();ctx.arc(0,0,r*.72,0,TAU);ctx.fill();ctx.fillStyle='#bd102b';ctx.beginPath();ctx.arc(0,0,r*.62,0,TAU);ctx.fill();ctx.fillStyle='#130d18';ctx.beginPath();ctx.arc(0,0,r*.2,0,TAU);ctx.fill();for(let i=0;i<3;i++){const a=i*TAU/3;ctx.fillStyle='#170d18';ctx.beginPath();ctx.arc(Math.cos(a)*r*.43,Math.sin(a)*r*.43,r*.11,0,TAU);ctx.fill();}ctx.restore();}
+  sharingan(155,260,94,clock*.15);sharingan(845,260,94,-clock*.15);
+  // Bóng dáng chín vĩ thú dạng chakra phía chân trời
+  for(let i=0;i<9;i++){const x=95+i*102,y=475+Math.sin(clock*1.8+i)*8;ctx.fillStyle=i%2?'#e87935':'#d94b32';ctx.globalAlpha=.16;ctx.beginPath();ctx.arc(x,y,25+i%3*4,0,TAU);ctx.fill();for(let t=0;t<2+i%3;t++){ctx.strokeStyle='#ff9b4b';ctx.globalAlpha=.22;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x,y+10);ctx.quadraticCurveTo(x+(t-1)*30,y-40,x+(t-1)*43,y-82);ctx.stroke();}}ctx.globalAlpha=1;
+  text('忍 NARUTO',W/2,135,28,'#f3bd71','center');text('THE NINJA CHRONICLES',W/2,205,43,'#fff','center');text('HÀNH TRÌNH NHẪN GIẢ · SHARINGAN · VĨ THÚ',W/2,250,17,'#ffd18b','center');
+  rect(280,310,440,92,'#080f1de8');ctx.strokeStyle='#e6b15f';ctx.lineWidth=2;ctx.strokeRect(280,310,440,92);text('BẤM NÚT “BẮT ĐẦU CHƠI” BÊN DƯỚI',W/2,348,19,'#fff','center');text('Hoặc nhấn SPACE / ENTER',W/2,380,15,'#9edcff','center');text('720 màn lựa chọn · Làng Lá · Akatsuki · Đại chiến Ninja',W/2,535,15,'#f3bd71','center');text('WASD di chuyển · E tương tác · SPACE hành động',W/2,575,14,'#d1dfeb','center');return;
+ }
  if(episodeSelect){rect(0,0,W,H,'#101d2b');const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#294e65');g.addColorStop(1,'#111925');rect(0,0,W,H,g);text('CHỌN TẬP MUỐN CHƠI',W/2,95,30,'#fff','center');rect(190,145,620,320,'#0c1725df');ctx.strokeStyle='#d4a45e';ctx.lineWidth=2;ctx.strokeRect(190,145,620,320);text(`TẬP ${episodeNumber} / 720`,W/2,210,38,'#ffd58b','center');text(episodeLabel(episodeNumber),W/2,255,21,'#fff','center');const ep=episodeSummary(episodeNumber);text(ep.arc.name,W/2,305,18,'#9fd6ff','center');text('Bối cảnh: '+ep.place,W/2,340,15,'#d8e4ef','center');const task=episodeTaskFor(episodeNumber);text('Nhiệm vụ: '+task.name,W/2,370,14,'#ffe1a0','center');text('Đã hoàn thành: '+(Array.isArray(save.completedEpisodes)?save.completedEpisodes.length:0)+'/720',W/2,405,13,'#9fd6ff','center');text('← / → đổi tập  ·  ↑ / ↓ đổi 10 tập  ·  J nhập số tập',W/2,390,14,'#b8c8d9','center');rect(330,415,340,48,'#b56b32');ctx.strokeStyle='#ffe0a3';ctx.strokeRect(330,415,340,48);text('SPACE — CHƠI TẬP NÀY',W/2,445,17,'#fff','center');text('ESC quay lại màn hình đầu  ·  M bật/tắt nhạc',W/2,540,13,'#9db0c5','center');return;}
  drawEpisodeScene();
 }
@@ -3247,6 +3260,12 @@ function chooseEpisodePrompt(){const n=prompt('Nhập số tập muốn chơi (1
 function episodeKeyHandler(e){if(!episodeMode)return;const k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(startScreen){if(k===' '||k==='enter'){startScreen=false;episodeSelect=true;playSfx('select');}else if(k==='m')toggleMusic();e.stopImmediatePropagation();return;}if(episodeSelect){if(k===' '||k==='enter'){episodeSelect=false;beginEpisode();}else if(k==='arrowright')nextEpisode(1);else if(k==='arrowleft')nextEpisode(-1);else if(k==='arrowup'){episodeNumber=clamp(episodeNumber+10,1,720);saveEpisode();}else if(k==='arrowdown'){episodeNumber=clamp(episodeNumber-10,1,720);saveEpisode();}else if(k==='j')chooseEpisodePrompt();else if(k==='escape'){episodeSelect=false;startScreen=true;}else if(k==='m')toggleMusic();e.stopImmediatePropagation();return;}
  if(k==='escape'){episodePlaying=false;episodeSelect=true;episodeDialog=false;}else if(k===' '||k==='enter'){episodeInteract();}else if(k==='e'){episodeInteract();}else if(k==='j'){episodePlaying=false;episodeSelect=true;}else if(k==='m')toggleMusic();else if(k==='g'){sfxOn=!sfxOn;playSfx('select');}else if(k==='arrowright'||k==='arrowleft'||k==='arrowup'||k==='arrowdown'||k==='w'||k==='a'||k==='s'||k==='d'){input.keys[k]=true;}e.stopImmediatePropagation();}
 function episodeKeyUpHandler(e){const k=e.key.toLowerCase();input.keys[k]=false;}
+function showEpisodeSelect(){startScreen=false;episodeSelect=true;episodePlaying=false;canvas.focus();playSfx('select');}
+document.getElementById('startBtn').addEventListener('click',()=>{showEpisodeSelect();});
+document.getElementById('episodeBtn').addEventListener('click',()=>{showEpisodeSelect();});
+document.getElementById('playEpisodeBtn').addEventListener('click',()=>{if(episodeSelect){episodeSelect=false;beginEpisode();canvas.focus();}});
+function syncMenuButtons(){const box=document.getElementById('menuButtons');if(box){box.style.display=(startScreen||episodeSelect)?'flex':'none';const play=document.getElementById('playEpisodeBtn');if(play)play.style.display=episodeSelect?'inline-block':'none';}}
+const oldEpisodeRender=render;render=function(){oldEpisodeRender();syncMenuButtons();};
 document.addEventListener('keydown',episodeKeyHandler,true);document.addEventListener('keyup',episodeKeyUpHandler,true);
 canvas.addEventListener('pointerdown',()=>{canvas.focus();});
 document.addEventListener('pointerdown',()=>{try{window.focus();canvas.focus();}catch(e){}},{passive:true});
