@@ -372,7 +372,7 @@ function killReward(e){
  S.dailyProgress.d_earn=(S.dailyProgress.d_earn||0)+r;
  if(S.activeMission&&S.activeMission.type==='wave'){
    S.activeMission.killed=(S.activeMission.killed||0)+1;
-   S.activeMission.remaining=Math.max(0,S.activeMission.total-S.activeMission.killed);
+   S.activeMission.remaining=Math.max(0,S.activeMission.total-S.activeMission.killed);if(S.activeMission.remaining===0)enemies=[];
    log('Tiến độ nhiệm vụ: '+S.activeMission.killed+'/'+S.activeMission.total);
    if(S.activeMission.remaining===0)completeMission();
  }
@@ -392,7 +392,22 @@ function hitBoss(d){if(!boss)return;boss.currentHp-=d;boss.flash=.2;addFloat(bos
  updateUI();renderPanel();save()
 }}
 function attack(){if(attackCd>0)return;attackCd=.32;let hit=false;if(boss){hitBoss(atk()*1.1);hit=true}else{let e=enemies.sort((a,b)=>dist(player,a)-dist(player,b))[0];if(e&&dist(player,e)<115){damageEnemy(e,atk()*(1+S.level*.025));hit=true}}if(!hit){burst(player.x+player.face*35,player.y,'#ffd27b',3)}}
-function useSkill(){if(skillCd>0)return;let learned=S.skills.filter(id=>id!=='punch');if(!learned.length){toast('Hãy học nhẫn thuật trước!');return}let sk=DATA.skills.find(x=>x.id===learned[learned.length-1]);if(S.chakra<sk.cost){toast('Không đủ chakra!');return}S.chakra-=sk.cost;skillCd=1.1;S.dailyProgress.d_skill=(S.dailyProgress.d_skill||0)+1;let d=atk()*sk.power;if(boss)hitBoss(d);else{enemies.slice().forEach(e=>{if(dist(player,e)<270)damageEnemy(e,d)})}burst(player.x,player.y,'#55caff',35);addFloat(player.x,player.y-50,sk.name,'#7edbff');toast(sk.name+'!');updateUI();save()}
+function useSkill(){
+ if(skillCd>0)return;
+ let learned=S.skills.filter(id=>id!=='punch');
+ if(!learned.length){toast('Hãy học nhẫn thuật trước!');return}
+ let sk=DATA.skills.find(x=>x.id===learned[learned.length-1]);
+ if(S.chakra<sk.cost){toast('Không đủ chakra!');return}
+ S.chakra-=sk.cost;skillCd=1.1;S.dailyProgress.d_skill=(S.dailyProgress.d_skill||0)+1;
+ let d=atk()*sk.power;
+ if(boss)hitBoss(d);else enemies.slice().forEach(e=>{if(dist(player,e)<310)damageEnemy(e,d)});
+ let colors={clone:'#cce8ff',rasengan:'#45c9ff',wind:'#b8f7ed',kurama:'#ff9b32',sage:'#ff9c45',bijuu:'#ff4c67'};
+ let color=colors[sk.id]||'#55caff';
+ skillFx={id:sk.id,color:color,life:1,max:1,x:player.x,y:player.y,face:player.face,phase:0};
+ burst(player.x+player.face*32,player.y-25,color,sk.id==='bijuu'?75:sk.id==='rasengan'?48:34);
+ addFloat(player.x,player.y-65,sk.name,color);toast(sk.name+'!');
+ updateUI();save()
+}
 function dodge(){if(dodgeCd>0)return;dodgeCd=.8;player.dodge=.28;player.x=clamp(player.x+player.face*90,30,930);burst(player.x,player.y,'#a8dfff',8)}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 let player={x:S.x||480,y:S.y||350,face:1,dodge:0,anim:0,hit:0};
@@ -400,13 +415,63 @@ function interact(){let npc=nearestNPC();if(npc){toast(npc.text);if(npc.id==='ir
 function nearestNPC(){return npcs.find(n=>dist(player,n)<85)}
 function makeNPCs(){npcs=[];if(S.zone==='leaf'){npcs.push({id:'iruka',x:250,y:260,name:'Iruka',text:'Naruto! Hãy luyện tập chăm chỉ và bảo vệ đồng đội.'},{id:'shop',x:700,y:250,name:'Chủ tiệm',text:'Cửa hàng đã mở. Hãy xem mục Cửa hàng để mua trang bị.'},{id:'kakashi',x:480,y:170,name:'Kakashi',text:'Muốn mạnh hơn? Hãy luyện cấp và học nhẫn thuật.'})}}
 function drawBackground(){
- let z=zone(),g=ctx.createLinearGradient(0,0,0,540);g.addColorStop(0,lighten(z.bg,25));g.addColorStop(1,z.bg);ctx.fillStyle=g;ctx.fillRect(0,0,960,540);
- // sky, distant silhouettes and ground texture
- ctx.fillStyle='#ffffff12';for(let i=0;i<12;i++){ctx.beginPath();ctx.arc((i*113+worldTime*5)%1050-30,55+(i%4)*23,18+i%3*9,0,Math.PI*2);ctx.fill()}
- ctx.fillStyle='#101d2a55';for(let i=0;i<12;i++){let x=i*90-20;ctx.fillRect(x,270-(i%3)*24,55,270);ctx.beginPath();ctx.moveTo(x-20,270-(i%3)*24);ctx.lineTo(x+25,220-(i%3)*24);ctx.lineTo(x+75,270-(i%3)*24);ctx.fill()}
- ctx.fillStyle='#172b2c55';for(let i=0;i<35;i++){let x=(i*73)%960,y=280+(i*47)%250;ctx.fillRect(x,y,2,8)}
- // paths
- ctx.fillStyle='#d7c28b22';ctx.beginPath();ctx.moveTo(330,540);ctx.lineTo(430,290);ctx.lineTo(560,290);ctx.lineTo(690,540);ctx.fill();
+ let z=zone(),id=z.id;
+ let g=ctx.createLinearGradient(0,0,0,540);
+ g.addColorStop(0,lighten(z.bg,42));g.addColorStop(.58,z.bg);g.addColorStop(1,lighten(z.bg,-25));
+ ctx.fillStyle=g;ctx.fillRect(0,0,960,540);
+ // distant atmosphere and sun/moon
+ let sunX=id==='rain'?760:790,sunY=id==='rain'?90:82;
+ let glow=ctx.createRadialGradient(sunX,sunY,4,sunX,sunY,125);
+ glow.addColorStop(0,'#fff4c988');glow.addColorStop(1,'#fff4c900');
+ ctx.fillStyle=glow;ctx.fillRect(sunX-130,sunY-130,260,260);
+ ctx.fillStyle='#fff4d9aa';ctx.beginPath();ctx.arc(sunX,sunY,25,0,Math.PI*2);ctx.fill();
+ // distant mountain skyline
+ ctx.fillStyle='#101b2c55';ctx.beginPath();ctx.moveTo(0,300);
+ for(let x=0;x<=1000;x+=100)ctx.lineTo(x,220+Math.sin(x*.017+(id.length))*38+(x%3)*8);
+ ctx.lineTo(960,540);ctx.lineTo(0,540);ctx.closePath();ctx.fill();
+ // map-specific landmarks
+ if(id==='leaf'){
+  // Hokage rock and village roofs
+  for(let i=0;i<8;i++){let x=i*135-20,y=265+(i%3)*14;
+   ctx.fillStyle='#293b4d88';ctx.fillRect(x,y,88,90);
+   ctx.fillStyle='#b65d4f';ctx.beginPath();ctx.moveTo(x-8,y);ctx.lineTo(x+44,y-36);ctx.lineTo(x+96,y);ctx.fill();
+   ctx.fillStyle='#f2d6a0aa';ctx.fillRect(x+18,y+22,13,24);ctx.fillRect(x+55,y+22,13,24);
+  }
+  ctx.fillStyle='#d8c8a088';ctx.beginPath();ctx.moveTo(385,265);ctx.lineTo(420,190);ctx.lineTo(455,265);ctx.lineTo(490,180);ctx.lineTo(525,265);ctx.fill();
+  ctx.fillStyle='#34465c';ctx.fillRect(0,330,960,210);
+  for(let i=0;i<22;i++){let x=(i*83)%960;ctx.fillStyle=i%2?'#244d3b':'#326448';ctx.beginPath();ctx.arc(x,310+(i%4)*35,28+(i%3)*7,0,Math.PI*2);ctx.fill()}
+ }else if(id==='forest'){
+  for(let i=0;i<22;i++){let x=i*48-12,h=100+(i*37)%125;
+   ctx.fillStyle='#172f2a99';ctx.fillRect(x,250-h*.2,13,290);
+   ctx.fillStyle=i%2?'#1e5b42':'#286c4a';ctx.beginPath();ctx.moveTo(x-42,290-h*.35);ctx.lineTo(x+7,190-h*.45);ctx.lineTo(x+54,290-h*.35);ctx.fill();
+   ctx.beginPath();ctx.moveTo(x-35,335-h*.25);ctx.lineTo(x+7,235-h*.35);ctx.lineTo(x+47,335-h*.25);ctx.fill();
+  }
+ }else if(id==='wave'){
+  ctx.fillStyle='#9bd5e333';for(let y=290;y<540;y+=34){ctx.beginPath();ctx.moveTo(0,y);for(let x=0;x<=960;x+=40)ctx.lineTo(x,y+Math.sin(x*.025+y+worldTime*2)*7);ctx.lineTo(960,540);ctx.lineTo(0,540);ctx.fill()}
+  ctx.fillStyle='#463e37';ctx.fillRect(0,275,960,22);ctx.fillRect(80,235,18,80);ctx.fillRect(860,235,18,80);
+  ctx.strokeStyle='#dcebf344';ctx.lineWidth=3;for(let i=0;i<10;i++){ctx.beginPath();ctx.moveTo(i*110,270);ctx.lineTo(i*110+35,220);ctx.stroke()}
+ }else if(id==='sand'){
+  ctx.fillStyle='#f5d28a44';for(let i=0;i<7;i++){ctx.beginPath();ctx.ellipse(i*180-50,300+(i%3)*38,150,35,0,0,Math.PI*2);ctx.fill()}
+  ctx.fillStyle='#765033';ctx.fillRect(0,390,960,150);
+  for(let i=0;i<12;i++){let x=i*90+30;ctx.fillStyle='#3e6848';ctx.fillRect(x,300,8,100);ctx.fillRect(x-16,330,40,7);ctx.fillRect(x-10,350,30,7)}
+ }else if(id==='sound'){
+  ctx.fillStyle='#1a1825aa';for(let i=0;i<8;i++){let x=i*130;ctx.fillRect(x,205,70,260);ctx.fillStyle='#9277a0';ctx.fillRect(x+15,230,40,8);ctx.fillStyle='#1a1825aa'}
+  ctx.strokeStyle='#bd9ce455';ctx.lineWidth=5;for(let i=0;i<6;i++){ctx.beginPath();ctx.arc(480,300,70+i*25,0,Math.PI*2);ctx.stroke()}
+ }else if(id==='rain'){
+  ctx.fillStyle='#253a4f';for(let i=0;i<10;i++){let x=i*100;ctx.fillRect(x,205,54,250);ctx.fillStyle='#516a80';ctx.fillRect(x+10,180,34,25);ctx.fillStyle='#253a4f'}
+  ctx.strokeStyle='#b9d8f044';ctx.lineWidth=2;for(let i=0;i<90;i++){let x=(i*67+worldTime*190)%960,y=(i*41+worldTime*300)%540;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-8,y+22);ctx.stroke()}
+ }else if(id==='war'){
+  ctx.fillStyle='#4a4140';for(let i=0;i<13;i++){let x=i*82;ctx.save();ctx.translate(x,300);ctx.rotate((i%2?1:-1)*.22);ctx.fillRect(-5,-100,10,210);ctx.fillRect(-32,-55,64,8);ctx.restore()}
+  ctx.fillStyle='#d8d1c522';for(let i=0;i<30;i++){ctx.beginPath();ctx.arc((i*89+worldTime*9)%960,250+(i*31)%180,3+(i%3)*2,0,Math.PI*2);ctx.fill()}
+ }else{
+  ctx.fillStyle='#202d4e';ctx.beginPath();ctx.moveTo(0,300);ctx.lineTo(160,175);ctx.lineTo(270,300);ctx.lineTo(410,130);ctx.lineTo(570,300);ctx.lineTo(720,170);ctx.lineTo(960,310);ctx.lineTo(960,540);ctx.lineTo(0,540);ctx.fill();
+  ctx.fillStyle='#d2e8ff22';ctx.fillRect(0,420,960,120);
+ }
+ // foreground path, grass and ambient light flecks
+ ctx.fillStyle='#e7d09a22';ctx.beginPath();ctx.moveTo(320,540);ctx.lineTo(425,300);ctx.lineTo(550,300);ctx.lineTo(710,540);ctx.fill();
+ if(id!=='wave'&&id!=='rain')for(let i=0;i<70;i++){let x=(i*137)%960,y=300+(i*59)%240;ctx.fillStyle=i%2?'#e6efb522':'#0a172b22';ctx.fillRect(x,y,2,5)}
+ // vignette
+ let vg=ctx.createRadialGradient(480,270,160,480,270,590);vg.addColorStop(.55,'#00000000');vg.addColorStop(1,'#07101b88');ctx.fillStyle=vg;ctx.fillRect(0,0,960,540);
 }
 function lighten(hex,amt){let n=parseInt(hex.slice(1),16),r=clamp((n>>16)+amt,0,255),g=clamp(((n>>8)&255)+amt,0,255),b=clamp((n&255)+amt,0,255);return'#'+(1<<24|r<<16|g<<8|b).toString(16).slice(1)}
 function drawNinja(x,y,color,face=1,scale=1,kind='player',flash=false){
@@ -437,7 +502,7 @@ function drawNPC(n){drawNinja(n.x,n.y,'#66859b',1,.85,'npc');ctx.fillStyle='#fff
 function drawEnemy(e){drawNinja(e.x,e.y,'#7d4253',player.x<e.x?-1:1,.92,'enemy',e.flash>0);ctx.fillStyle='#08111f';ctx.fillRect(e.x-24,e.y-69,48,6);ctx.fillStyle='#e94d62';ctx.fillRect(e.x-24,e.y-69,48*Math.max(0,e.hp/e.maxHp),6);ctx.fillStyle='#fff';ctx.font='10px Arial';ctx.textAlign='center';ctx.fillText(e.name+' Lv.'+e.level,e.x,e.y-76)}
 function drawBoss(){if(!boss)return;let bx=480,by=225;boss.x=bx;boss.y=by;drawNinja(bx,by,'#8b3f53',player.x<bx?-1:1,1.7,'boss',boss.flash>0);ctx.fillStyle='#080d18cc';ctx.fillRect(210,28,540,48);ctx.strokeStyle='#ffcc68';ctx.lineWidth=2;ctx.strokeRect(210,28,540,48);ctx.fillStyle='#f4a04b';ctx.fillRect(220,51,520*Math.max(0,boss.currentHp/boss.hp),13);ctx.fillStyle='#fff';ctx.font='bold 18px Arial';ctx.textAlign='center';ctx.fillText(boss.name+'  ·  GIAI ĐOẠN '+boss.phase,480,46);ctx.font='11px Arial';ctx.fillText(fmt(Math.max(0,boss.currentHp))+' / '+fmt(boss.hp),480,88)}
 function drawEffects(dt){particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;ctx.globalAlpha=Math.max(0,p.life*1.5);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4)});ctx.globalAlpha=1;particles=particles.filter(p=>p.life>0);floaters.forEach(f=>{f.y-=30*dt;f.life-=dt;ctx.globalAlpha=Math.max(0,f.life);ctx.fillStyle=f.color;ctx.font='bold 15px Arial';ctx.textAlign='center';ctx.fillText(f.text,f.x,f.y)});ctx.globalAlpha=1;floaters=floaters.filter(f=>f.life>0)}
-function draw(){let ox=shake?(Math.random()-.5)*shake:0,oy=shake?(Math.random()-.5)*shake:0;ctx.save();ctx.translate(ox,oy);drawBackground();npcs.forEach(drawNPC);enemies.forEach(drawEnemy);drawBoss();drawNinja(player.x,player.y,'#f18b2f',player.face,1,'player',player.hit>0);drawEffects(1/60);ctx.restore();ctx.fillStyle='#fff';ctx.font='12px Arial';ctx.textAlign='left';ctx.fillText(zone().name,18,24);ctx.fillStyle='#ffffffaa';ctx.font='10px Arial';ctx.fillText('SHINOBI LEGACY',18,42)}
+function draw(){let ox=shake?(Math.random()-.5)*shake:0,oy=shake?(Math.random()-.5)*shake:0;ctx.save();ctx.translate(ox,oy);drawBackground();npcs.forEach(drawNPC);enemies.forEach(drawEnemy);drawBoss();drawNinja(player.x,player.y,'#f18b2f',player.face,1,'player',player.hit>0);drawSkillVFX();drawEffects(1/60);ctx.restore();ctx.fillStyle='#fff';ctx.font='12px Arial';ctx.textAlign='left';ctx.fillText(zone().name,18,24);ctx.fillStyle='#ffffffaa';ctx.font='10px Arial';ctx.fillText('SHINOBI LEGACY',18,42)}
 function update(dt){
  worldTime+=dt;attackCd=Math.max(0,attackCd-dt);dodgeCd=Math.max(0,dodgeCd-dt);skillCd=Math.max(0,skillCd-dt);player.dodge=Math.max(0,player.dodge-dt);player.hit=Math.max(0,player.hit-dt);shake=Math.max(0,shake-25*dt);
  let dx=0,dy=0;if(keys.w||keys.ArrowUp)dy--;if(keys.s||keys.ArrowDown)dy++;if(keys.a||keys.ArrowLeft){dx--;player.face=-1}if(keys.d||keys.ArrowRight){dx++;player.face=1}
@@ -457,6 +522,37 @@ window.addEventListener('keydown',e=>{let k=e.key.length===1?e.key.toLowerCase()
 window.addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false});
 document.querySelectorAll('.mobilepad button').forEach(b=>{let k=b.dataset.key;b.addEventListener('touchstart',e=>{e.preventDefault();keys[k]=true},{passive:false});b.addEventListener('touchend',()=>keys[k]=false);b.addEventListener('mousedown',()=>keys[k]=true);b.addEventListener('mouseup',()=>keys[k]=false)});
 canvas.addEventListener('click',e=>{canvas.focus();let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*960,y=(e.clientY-r.top)/r.height*540;if(Math.hypot(x-player.x,y-player.y)<100)interact();else attack()});
+
+
+// Hiệu ứng nhẫn thuật vẽ trực tiếp trên canvas.
+let skillFx=null;
+function drawSkillVFX(){
+ if(!skillFx)return;
+ let f=skillFx;f.life-=1/60;f.phase+=.12;
+ if(f.life<=0){skillFx=null;return}
+ let t=1-f.life/f.max,x=f.x+f.face*(35+t*100),y=f.y-28;
+ ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=Math.max(0,f.life);
+ if(f.id==='rasengan'){
+  for(let i=0;i<4;i++){ctx.strokeStyle=i%2?'#d8f8ff':f.color;ctx.lineWidth=5-i;ctx.beginPath();ctx.arc(x,y,14+i*5,f.phase*(i%2?1:-1),f.phase*(i%2?1:-1)+Math.PI*1.65);ctx.stroke()}
+  let gr=ctx.createRadialGradient(x,y,2,x,y,35);gr.addColorStop(0,'#ffffff');gr.addColorStop(.3,'#8deaff');gr.addColorStop(1,'#2b9dff00');ctx.fillStyle=gr;ctx.beginPath();ctx.arc(x,y,35,0,Math.PI*2);ctx.fill();
+ }else if(f.id==='wind'){
+  ctx.strokeStyle='#c8fff5';ctx.lineWidth=8;for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(x+Math.sin(f.phase+i)*18,y+(i-2)*12,45+i*10,8,0,0,Math.PI*2);ctx.stroke()}
+ }else if(f.id==='clone'){
+  for(let i=0;i<3;i++){ctx.globalAlpha=.55*f.life;drawNinja(x+i*24,y+Math.sin(f.phase+i)*12,'#e9a34c',f.face,.78,'player',true)}
+ }else if(f.id==='kurama'||f.id==='sage'){
+  ctx.strokeStyle=f.color;ctx.lineWidth=7;ctx.shadowBlur=24;ctx.shadowColor=f.color;
+  for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(f.x,f.y-28,48+i*16,f.phase+i*2,f.phase+i*2+Math.PI*1.55);ctx.stroke()}
+  for(let i=0;i<7;i++){let a=f.phase*2+i*Math.PI*2/7;ctx.beginPath();ctx.moveTo(f.x+Math.cos(a)*42,f.y-28+Math.sin(a)*42);ctx.lineTo(f.x+Math.cos(a)*85,f.y-28+Math.sin(a)*85);ctx.stroke()}
+ }else if(f.id==='bijuu'){
+  let bx=x+f.face*55,by=y-5,r=12+t*68;
+  let gr=ctx.createRadialGradient(bx,by,2,bx,by,r*1.5);gr.addColorStop(0,'#fff');gr.addColorStop(.2,'#ffb0b8');gr.addColorStop(.55,'#ff345f');gr.addColorStop(1,'#ff164000');
+  ctx.fillStyle=gr;ctx.beginPath();ctx.arc(bx,by,r*1.5,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#ffb0c5';ctx.lineWidth=4;for(let i=0;i<8;i++){let a=f.phase+i*Math.PI/4;ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+Math.cos(a)*r*2,by+Math.sin(a)*r*2);ctx.stroke()}
+ }else{
+  ctx.strokeStyle=f.color;ctx.lineWidth=6;ctx.beginPath();ctx.arc(x,y,20+t*60,0,Math.PI*2);ctx.stroke()
+ }
+ ctx.restore()
+}
 
 // ===================== CHIẾN DỊCH THEO TẬP =====================
 // Không có quái tự do: chỉ nhiệm vụ được nhận mới tạo đợt địch.
@@ -549,7 +645,7 @@ function campaignPanel(){
  let all=campaignMissionList();
  let active=S.activeMission;
  return `<div class="panelhead"><h2>🎬 Chiến dịch Naruto</h2><span>${S.campaignCompleted.length}/${all.length} nhiệm vụ hoàn thành</span></div>
- <div class="storybox"><b>${stage.title}</b> · ${stage.episodes}<br>${stage.intro}<br><span style="color:#ffd36e">Chỉ chiến đấu sau khi nhấn Nhận nhiệm vụ.</span></div>
+ <div class="storybox"><b>${stage.title}</b> · ${stage.episodes}<br>${stage.intro}<br><span style="color:#ffd36e">Chỉ chiến đấu sau khi nhận nhiệm vụ · Nhiệm vụ đã xong có thể chơi lại để cày cấp, Ryo và trang bị.</span></div>
  <div class="progress"><span style="width:${S.campaignCompleted.length/all.length*100}%"></span></div>
  ${CAMPAIGN.map((st,si)=>`<div style="margin-top:13px"><div class="panelhead"><h2 style="font-size:14px">${st.title}</h2><span>${st.episodes}</span></div>
  <div class="storybox">${st.intro}</div>
@@ -558,7 +654,7 @@ function campaignPanel(){
   let previous=campaignMissionList().slice(0,campaignMissionList().findIndex(x=>x.id===m.id)).every(x=>S.campaignCompleted.includes(x.id));
   let enough=S.level>=m.level,where=S.zone===m.zone;
   let status=done?'ĐÃ HOÀN THÀNH':isActive?'ĐANG THỰC HIỆN':!previous?'CHƯA MỞ':!enough?'CẦN CẤP '+m.level: 'SẴN SÀNG';
-  return `<div class="quest"><div style="flex:1"><strong>${m.type==='boss'?'👹':'⚔️'} ${m.title}</strong><small>${m.desc}<br>Yêu cầu: Lv.${m.level} · ${zoneName(m.zone)} · ${status}</small>
+  return `<div class="quest"><div style="flex:1"><strong>${m.type==='boss'?'👹':'⚔️'} ${m.title}</strong><small>${m.desc}<br>Yêu cầu: Lv.${m.level} · ${zoneName(m.zone)} · ${status}${done?' · Có thể chơi lại để cày EXP/Ryo':''}</small>
   ${isActive&&m.type==='wave'?`<div class="progress"><span style="width:${(active.killed/active.total)*100}%"></span></div><small>Đã hạ ${active.killed}/${active.total}</small>`:''}
   </div>${done?'<b>✅</b>':isActive?button('Đang chạy','', 'action dark',true):button('Nhận nhiệm vụ',`acceptMission('${m.id}')`,'action',!previous||!enough||!!active)}</div>`;
  }).join('')}</div>`).join('')}
@@ -566,7 +662,7 @@ function campaignPanel(){
 }
 function acceptMission(id){
  let m=campaignMissionList().find(x=>x.id===id);
- if(!m||S.activeMission||S.campaignCompleted.includes(id))return;
+ if(!m||S.activeMission)return;
  let idx=campaignMissionList().findIndex(x=>x.id===id);
  if(!campaignMissionList().slice(0,idx).every(x=>S.campaignCompleted.includes(x.id))){toast('Hãy hoàn thành nhiệm vụ trước đó.');return}
  if(S.level<m.level){toast('Cần đạt cấp '+m.level+' trước.');return}
@@ -604,10 +700,10 @@ function completeMission(isBoss=false){
  let m=S.activeMission;if(!m)return;
  enemies=[];boss=null;S.campaignCompleted=S.campaignCompleted||[];
  if(!S.campaignCompleted.includes(m.id))S.campaignCompleted.push(m.id);
- let bonus=m.ryo+(isBoss?Math.floor(m.ryo*.5):0);
+ let replay=S.campaignCompleted.includes(m.id);let bonus=m.ryo+(isBoss?Math.floor(m.ryo*.5):0)+(replay?Math.floor(m.ryo*.25):0);
  S.ryo+=bonus;S.fame+=75;
- let extraXp=Math.floor(m.xp*.5);xpGain(extraXp);
- log('Hoàn thành nhiệm vụ: '+m.title+' · thưởng thêm '+fmt(bonus)+' Ryo');
+ let extraXp=Math.floor(m.xp*1.0);xpGain(extraXp);
+ log('Hoàn thành nhiệm vụ: '+m.title+' · +'+fmt(bonus)+' Ryo · +'+fmt(extraXp)+' EXP');
  S.activeMission=null;missionSpawnTimer=0;
  toast('Nhiệm vụ hoàn thành! +'+fmt(bonus)+' Ryo');
  updateUI();renderPanel();save();
