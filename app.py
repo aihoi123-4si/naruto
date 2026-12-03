@@ -656,7 +656,7 @@ function campaignPanel(){
   let status=done?'ĐÃ HOÀN THÀNH':isActive?'ĐANG THỰC HIỆN':!previous?'CHƯA MỞ':!enough?'CẦN CẤP '+m.level: 'SẴN SÀNG';
   return `<div class="quest"><div style="flex:1"><strong>${m.type==='boss'?'👹':'⚔️'} ${m.title}</strong><small>${m.desc}<br>Yêu cầu: Lv.${m.level} · ${zoneName(m.zone)} · ${status}${done?' · Có thể chơi lại để cày EXP/Ryo':''}</small>
   ${isActive&&m.type==='wave'?`<div class="progress"><span style="width:${(active.killed/active.total)*100}%"></span></div><small>Đã hạ ${active.killed}/${active.total}</small>`:''}
-  </div>${done?'<b>✅</b>':isActive?button('Đang chạy','', 'action dark',true):button('Nhận nhiệm vụ',`acceptMission('${m.id}')`,'action',!previous||!enough||!!active)}</div>`;
+  </div>${isActive?button('Đang chạy','', 'action dark',true):button(done?'↻ Chơi lại nhiệm vụ':'Nhận nhiệm vụ',`acceptMission('${m.id}')`,'action',!previous||!enough||!!active)}</div>`;
  }).join('')}</div>`).join('')}
  ${active?`<div class="storybox" style="margin-top:12px">Nhiệm vụ đang chạy: <b>${active.title}</b>. ${active.type==='wave'?'Hãy tiêu diệt đủ số địch; sau đó đợt spawn sẽ dừng.':'Hãy đánh bại boss để kết thúc nhiệm vụ.'}</div>${button('Hủy nhiệm vụ',`cancelMission()`,'action dark')}</div>`:''}`;
 }
@@ -699,8 +699,9 @@ function tickMissionSpawn(dt){
 function completeMission(isBoss=false){
  let m=S.activeMission;if(!m)return;
  enemies=[];boss=null;S.campaignCompleted=S.campaignCompleted||[];
- if(!S.campaignCompleted.includes(m.id))S.campaignCompleted.push(m.id);
- let replay=S.campaignCompleted.includes(m.id);let bonus=m.ryo+(isBoss?Math.floor(m.ryo*.5):0)+(replay?Math.floor(m.ryo*.25):0);
+ let replay=S.campaignCompleted.includes(m.id);
+ if(!replay)S.campaignCompleted.push(m.id);
+ let bonus=m.ryo+(isBoss?Math.floor(m.ryo*.5):0)+(replay?Math.floor(m.ryo*.25):0);
  S.ryo+=bonus;S.fame+=75;
  let extraXp=Math.floor(m.xp*1.0);xpGain(extraXp);
  log('Hoàn thành nhiệm vụ: '+m.title+' · +'+fmt(bonus)+' Ryo · +'+fmt(extraXp)+' EXP');
