@@ -970,6 +970,122 @@ if(Math.hypot(x-episodeNpc.x,y-(episodeNpc.y-15))<45||Math.hypot(x-episodePortal
 episodeTarget={x:clamp(x,45,W-45),y:clamp(y,160,H-55)};});
 document.addEventListener('pointerdown',()=>{try{window.focus();canvas.focus();}catch(e){}},{passive:true});
 
+
+// ========================= CÁC TRẬN ĐÁNH THEO CỐT TRUYỆN =========================
+// Những tập dưới đây chuyển thành màn chiến đấu có boss, HP, chakra và phần thưởng.
+const STORY_BATTLES = {
+  19:{name:'Zabuza Momochi',arc:'SÓNG QUỐC',hp:720,atk:13,color:'#547c91',intro:'Đội 7 đối đầu Zabuza trên cây cầu. Hãy bảo vệ Tazuna!'},
+  67:{name:'Orochimaru',arc:'KỲ THI CHUUNIN',hp:850,atk:16,color:'#a8c7a0',intro:'Một kẻ địch đáng sợ xuất hiện trong Rừng Tử Thần!'},
+  80:{name:'Gaara — Nhất Vĩ',arc:'XÂM LĂNG LÀNG LÁ',hp:980,atk:18,color:'#c49a65',intro:'Chặn đứng Gaara trước khi sức mạnh Shukaku mất kiểm soát!'},
+  135:{name:'Sasuke Uchiha',arc:'THUNG LŨNG TẬN CÙNG',hp:1150,atk:20,color:'#6688ce',intro:'Naruto phải đối đầu người bạn thân Sasuke.'},
+  252:{name:'Deidara',arc:'GIẢI CỨU KAZEKAGE',hp:1250,atk:22,color:'#b7a58c',intro:'Truy đuổi Deidara để giải cứu Kazekage Gaara!'},
+  342:{name:'Itachi Uchiha',arc:'ANH EM UCHIHA',hp:1450,atk:24,color:'#a83e50',intro:'Sasuke cuối cùng cũng đối mặt với Itachi.'},
+  375:{name:'Pain — Thiên Đạo',arc:'PAIN TẤN CÔNG LÀNG LÁ',hp:1750,atk:27,color:'#bd5360',intro:'Bảo vệ Làng Lá trước sức mạnh Lục Đạo Pain!'},
+  479:{name:'Obito — Thập Vĩ',arc:'ĐẠI CHIẾN NINJA',hp:2100,atk:30,color:'#75518e',intro:'Liên minh Shinobi bước vào trận chiến quyết định!'},
+  720:{name:'Sasuke — Trận chiến cuối',arc:'KẾT THÚC HÀNH TRÌNH',hp:2400,atk:34,color:'#5578ba',intro:'Trận chiến cuối cùng để khép lại hành trình Naruto.'}
+};
+let episodeBattle = null;
+const originalEpisodeTaskFor = episodeTaskFor;
+episodeTaskFor = function(n){
+  const battle = STORY_BATTLES[n];
+  if(battle) return {name:'TRẬN CHIẾN: '+battle.name,hint:'K — đánh thường · Q — Rasengan/nhẫn thuật · né đòn bằng WASD · hạ boss để hoàn thành.',kind:'battle',count:1,episode:n};
+  return originalEpisodeTaskFor(n);
+};
+const originalBeginEpisode = beginEpisode;
+beginEpisode = function(){
+  originalBeginEpisode();
+  const data = STORY_BATTLES[episodeNumber];
+  episodeBattle = data ? {data,hp:data.hp,maxHp:data.hp,attackTimer:1.1,inv:0,chakra:100,done:false,flash:0,attackAnim:0} : null;
+  if(episodeBattle){
+    episodeNpc={x:760,y:350,name:'Đồng đội'};
+    episodeDialogText='⚔ '+data.arc+'\\n'+data.intro+'\\n\\nK — đánh thường · Q — nhẫn thuật chakra · WASD di chuyển.';
+    episodeDialog=true;
+  }
+};
+function episodeBattleAttack(special=false){
+  const b=episodeBattle;
+  if(!episodeMode||!b||b.done||episodeDialog||episodeDone||paused)return;
+  const px=episodePlayer.x,py=episodePlayer.y;
+  const dx=760-px,dy=350-py,dist=Math.hypot(dx,dy);
+  if(special){
+    if(b.chakra<25){notify('Không đủ Chakra!');return;}
+    b.chakra-=25;
+    const damage=245+Math.floor(Math.random()*45);
+    b.hp-=damage;b.flash=.22;b.attackAnim=.32;
+    floatText(760,300,'RASENGAN! -'+damage,'#71c9ff');
+    ring(760,350,120,'#55baff');particle(760,350,'#55baff',28);
+  }else{
+    if(dist>190){notify('Đến gần đối thủ hơn để đánh!');return;}
+    const damage=85+Math.floor(Math.random()*35);
+    b.hp-=damage;b.flash=.15;b.attackAnim=.18;
+    floatText(760,300,'-'+damage,'#ffe08a');
+    particle(760,350,'#ffe08a',12);ring(760,350,55,'#ffd16b');
+  }
+  if(b.hp<=0){
+    b.hp=0;b.done=true;episodeStep=1;episodeComplete();
+    save.ryo+=350;gainXp(250);safeSave();
+    notify('🏆 Hạ '+b.data.name+'! Nhận 350 Ryo và 250 XP.');
+  }
+}
+const originalUpdateEpisode = updateEpisode;
+updateEpisode = function(dt){
+  originalUpdateEpisode(dt);
+  const b=episodeBattle;
+  if(!episodeMode||!b||b.done||episodeDialog||episodeDone)return;
+  b.inv=Math.max(0,b.inv-dt);b.flash=Math.max(0,b.flash-dt);b.attackAnim=Math.max(0,b.attackAnim-dt);
+  b.attackTimer-=dt;b.chakra=Math.min(100,b.chakra+dt*7);
+  if(b.attackTimer<=0){
+    b.attackTimer=1.45;
+    const d=Math.hypot(episodePlayer.x-760,episodePlayer.y-350);
+    if(d<250&&b.inv<=0){
+      const damage=b.data.atk;
+      player.hp=Math.max(0,player.hp-damage);b.inv=.65;
+      floatText(episodePlayer.x,episodePlayer.y-30,'-'+damage,'#ff7777');
+      shake=5;particle(episodePlayer.x,episodePlayer.y,'#ff7777',9);
+      if(player.hp<=0){
+        player.hp=maxHp()*.55;episodePlayer.x=130;episodePlayer.y=450;
+        notify('Bạn bị đánh bật lùi! Đã hồi lại một phần HP.');
+      }
+    }
+  }
+};
+const originalDrawEpisodeScene = drawEpisodeScene;
+drawEpisodeScene = function(){
+  originalDrawEpisodeScene();
+  const b=episodeBattle;
+  if(!b)return;
+  // Vẽ đối thủ riêng trên nền cảnh của tập.
+  const x=760,y=350,r=42;
+  ctx.save();ctx.translate(x,y);
+  ctx.globalAlpha=.22;ctx.fillStyle=b.data.color;ctx.beginPath();ctx.arc(0,0,65+Math.sin(clock*5)*4,0,TAU);ctx.fill();ctx.globalAlpha=1;
+  ctx.fillStyle=b.flash>0?'#fff':b.data.color;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
+  ctx.fillStyle='#20202a';ctx.beginPath();ctx.ellipse(-13,-5,8,12,0,0,TAU);ctx.ellipse(13,-5,8,12,0,0,TAU);ctx.fill();
+  ctx.fillStyle='#fff';ctx.fillRect(-16,-7,5,3);ctx.fillRect(11,-7,5,3);
+  ctx.strokeStyle='#211d2a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-25,-30);ctx.lineTo(-45,-47);ctx.moveTo(25,-30);ctx.lineTo(45,-47);ctx.stroke();
+  ctx.restore();
+  rect(300,128,400,12,'#101722');bar(300,128,400,12,b.hp,b.maxHp,'#e84b5d');
+  text(b.data.name,500,119,15,'#fff','center');
+  rect(18,485,205,48,'#071321dd');text('HP '+Math.ceil(player.hp)+' / '+maxHp(),30,505,12,'#ff9999');
+  text('CHAKRA '+Math.floor(b.chakra)+'%',30,523,12,'#83caff');
+  rect(730,485,252,48,'#071321dd');text('K: ĐÁNH THƯỜNG',856,505,12,'#ffe08a','center');
+  text('Q: NHẪN THUẬT CHAKRA',856,523,12,'#83caff','center');
+};
+const originalEpisodeKeyDown = keyDown;
+keyDown = function(e){
+  originalEpisodeKeyDown(e);
+  if(!episodeMode)return;
+  const k=e.key.toLowerCase();
+  if(k==='k')episodeBattleAttack(false);
+  if(k==='q')episodeBattleAttack(true);
+};
+canvas.addEventListener('pointerdown',e=>{
+  if(episodeMode&&episodeBattle&&!episodeBattle.done&&!episodeDialog&&!episodeDone){
+    const r=canvas.getBoundingClientRect();
+    const x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
+    if(x>360)episodeBattleAttack(false);
+  }
+});
+
 // ========================= KHỞI ĐỘNG =========================
 resetZone();
 player.hp=maxHp();player.ch=maxChakra();
