@@ -179,7 +179,7 @@ button{font:inherit;cursor:pointer;border:0}
    </section>
    <section class="card"><h3>Điều hướng</h3><div class="navgrid">
     <button class="navbtn active" data-page="world">🌏 Thế giới</button>
-    <button class="navbtn" data-page="story">📜 Cốt truyện</button>
+    <button class="navbtn" data-page="story">🎬 Chiến dịch</button>
     <button class="navbtn" data-page="quests">🎯 Nhiệm vụ</button>
     <button class="navbtn" data-page="skills">🌀 Nhẫn thuật</button>
     <button class="navbtn" data-page="heroes">🥷 Nhân vật</button>
@@ -317,7 +317,7 @@ function updateUI(){
  $('xpText').textContent=fmt(S.xp)+' / '+fmt(S.xpNeed);$('powerText').textContent=fmt(atk());
  $('hpBar').style.width=(S.hp/S.maxHp*100)+'%';$('chakraBar').style.width=(S.chakra/S.maxChakra*100)+'%';$('xpBar').style.width=(S.xp/S.xpNeed*100)+'%';
  $('areaHud').textContent=zone().name;$('enemyHud').textContent=boss?boss.name:(enemies.length?enemies.length+' mục tiêu':'Không có');
- $('missionHud').textContent=currentTaskName();
+ $('missionHud').textContent=(S.activeMission?S.activeMission.title:currentTaskName());
 }
 function rankName(){if(S.level>=70)return'Lục Đạo';if(S.level>=55)return'Hokage';if(S.level>=40)return'Kage';if(S.level>=28)return'ANBU';if(S.level>=15)return'Jonin';if(S.level>=5)return'Chuunin';return'Genin'}
 function currentChapter(){return DATA.chapters[Math.min(S.storyIndex,DATA.chapters.length-1)]}
@@ -330,7 +330,7 @@ function button(label,fn,cls='action',disabled=false){return `<button class="${c
 function renderPanel(){
  let p=$('mainPanel');
  if(page==='world')p.innerHTML=worldPanel();
- if(page==='story')p.innerHTML=storyPanel();
+ if(page==='story')p.innerHTML=campaignPanel();
  if(page==='quests')p.innerHTML=questPanel();
  if(page==='skills')p.innerHTML=skillsPanel();
  if(page==='heroes')p.innerHTML=heroesPanel();
@@ -340,7 +340,7 @@ function renderPanel(){
  if(page==='raid')p.innerHTML=raidPanel();
  if(page==='achievements')p.innerHTML=achievementPanel();
 }
-function worldPanel(){return `<div class="panelhead"><h2>🌏 Thế giới nhẫn giả</h2><span>Khám phá và mở khóa vùng mới theo cấp độ</span></div><div class="gridcards">${DATA.zones.map(z=>{let open=S.unlockedZones.includes(z.id);return `<div class="item"><h4>${z.name} ${open?'':'🔒'}</h4><p>${z.desc}</p><div class="rowbetween"><span>Yêu cầu cấp</span><b>${z.level}</b></div>${button(open?'Di chuyển đến đây':'Chưa mở khóa',`travel('${z.id}')`,open?'action blue':'action dark',!open||S.zone===z.id)}</div>`}).join('')}</div><div class="storybox" style="margin-top:12px">Mẹo: di chuyển trong bản đồ để tìm ninja hoang dã. Kẻ địch xuất hiện theo khu vực và cấp độ của bạn.</div>`}
+function worldPanel(){return `<div class="panelhead"><h2>🌏 Thế giới nhẫn giả</h2><span>Khám phá khu vực trước khi nhận nhiệm vụ</span></div><div class="gridcards">${DATA.zones.map(z=>{let open=S.unlockedZones.includes(z.id);return `<div class="item"><h4>${z.name} ${open?'':'🔒'}</h4><p>${z.desc}</p><div class="rowbetween"><span>Yêu cầu cấp</span><b>${z.level}</b></div>${button(open?'Di chuyển đến đây':'Chưa mở khóa',`travel('${z.id}')`,open?'action blue':'action dark',!open||S.zone===z.id)}</div>`}).join('')}</div><div class="storybox" style="margin-top:12px">Mẹo: bản đồ là nơi nghỉ ngơi và chuẩn bị. Kẻ địch chỉ xuất hiện sau khi bạn nhận nhiệm vụ chiến đấu.</div>`}
 function storyPanel(){let c=currentChapter();return `<div class="panelhead"><h2>📜 Cốt truyện chính</h2><span>Chương ${S.storyIndex+1}/${DATA.chapters.length}</span></div><div class="storybox"><b>${c.title}</b><br>Hành trình của Naruto tiếp tục. Hoàn thành các mục tiêu để mở chương tiếp theo.</div>${c.tasks.map((t,i)=>`<div class="quest"><div><strong>${i+1}. ${t}</strong><small>${i<S.storyTask?'Đã hoàn thành':i===S.storyTask?'Mục tiêu hiện tại':'Chưa mở'}</small></div><span>${i<S.storyTask?'✅':i===S.storyTask?'⭐':'🔒'}</span></div>`).join('')}<div style="margin-top:10px">${button('Kiểm tra mục tiêu hiện tại',`storyAction()`,'action')}</div>`}
 function questPanel(){return `<div class="panelhead"><h2>🎯 Nhiệm vụ</h2><span>Hoàn thành để nhận Ryo và EXP</span></div><div class="storybox">Nhiệm vụ ngày được làm mới mỗi ngày. Nhiệm vụ cốt truyện sẽ mở vùng và boss mới.</div>${DATA.daily.map(q=>{let n=S.dailyProgress[q.id]||0,done=n>=q.target,claimed=S.dailyClaimed.includes(q.id);return `<div class="quest"><div style="flex:1"><strong>${q.name}</strong><small>${q.desc} · Thưởng ${q.reward} Ryo + ${q.xp} EXP</small><div class="progress"><span style="width:${Math.min(100,n/q.target*100)}%"></span></div></div>${button(claimed?'Đã nhận':done?'Nhận thưởng':'Đang làm',`claimDaily('${q.id}')`,claimed?'action dark':'action green',!done||claimed)}</div>`}).join('')}`}
 function skillsPanel(){return `<div class="panelhead"><h2>🌀 Nhẫn thuật</h2><span>Chakra hiện tại: ${fmt(S.chakra)}</span></div><div class="gridcards">${DATA.skills.map(sk=>{let learned=S.skills.includes(sk.id),unlocked=S.unlockedSkills.includes(sk.id);return `<div class="item"><h4>${sk.name}</h4><p>${sk.desc}</p><div class="rowbetween"><span>Sát thương x${sk.power}</span><b>${sk.cost} Chakra</b></div>${button(learned?'Đã trang bị':unlocked?'Học nhẫn thuật':'Cần cấp '+sk.level,`learnSkill('${sk.id}')`,learned?'action dark':'action blue',learned||!unlocked||S.ryo<sk.cost)}</div>`}).join('')}</div>`}
@@ -365,8 +365,32 @@ function spawnEnemy(){if(boss||enemies.length>=5)return;let lv=Math.max(1,Math.f
 function addFloat(x,y,t,c='#fff'){floaters.push({x,y,text:t,color:c,life:1})}
 function burst(x,y,color,n=12){for(let i=0;i<n;i++){let a=Math.random()*Math.PI*2,s=40+Math.random()*180;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.35+Math.random()*.5,color})}}
 function damageEnemy(e,d){e.hp-=d;e.flash=.15;addFloat(e.x,e.y-28,'-'+fmt(d),'#ffb0a8');burst(e.x,e.y,'#ffb34d',7);shake=4;if(e.hp<=0){enemies=enemies.filter(x=>x!==e);killReward(e)}}
-function killReward(e){let r=20+e.level*9,xp=12+e.level*6;S.ryo+=r;S.kills++;xpGain(xp);S.dailyProgress.d_kill=(S.dailyProgress.d_kill||0)+1;S.dailyProgress.d_earn=(S.dailyProgress.d_earn||0)+r;log('Hạ '+e.name+' · +'+r+' Ryo · +'+xp+' EXP');if(Math.random()<.12){let g=DATA.gear[Math.floor(Math.random()*DATA.gear.length)];if(!S.inventory.includes(g.id)){S.inventory.push(g.id);toast('Nhặt được: '+g.name)}}updateUI();save()}
-function hitBoss(d){if(!boss)return;boss.currentHp-=d;boss.flash=.2;addFloat(boss.x||480,155,'-'+fmt(d),'#ffda79');burst(480,220,'#7bdcff',18);shake=7;if(boss.currentHp<=boss.hp*.5&&boss.phase===1){boss.phase=2;boss.damage=Math.floor(boss.damage*1.35);toast('Boss chuyển sang giai đoạn 2!');log('Boss nổi giận, sức mạnh tăng lên!')}if(boss.currentHp<=0){let b=boss;boss=null;S.bossKills.push(b.id);S.ryo+=b.reward;S.fame+=100;S.dailyProgress.d_boss=(S.dailyProgress.d_boss||0)+1;xpGain(b.xp);modal('Chiến thắng!',`Bạn đã đánh bại ${b.name}. Nhận ${fmt(b.reward)} Ryo và ${fmt(b.xp)} EXP.`);log('Đã hạ boss '+b.name);if(currentChapter().zone===S.zone&&currentTaskName().toLowerCase().includes('đánh bại'))advanceStory();updateUI();renderPanel();save()}}
+function killReward(e){
+ let r=90+e.level*22,xp=24+e.level*10;
+ S.ryo+=r;S.kills++;xpGain(xp);
+ S.dailyProgress.d_kill=(S.dailyProgress.d_kill||0)+1;
+ S.dailyProgress.d_earn=(S.dailyProgress.d_earn||0)+r;
+ if(S.activeMission&&S.activeMission.type==='wave'){
+   S.activeMission.killed=(S.activeMission.killed||0)+1;
+   S.activeMission.remaining=Math.max(0,S.activeMission.total-S.activeMission.killed);
+   log('Tiến độ nhiệm vụ: '+S.activeMission.killed+'/'+S.activeMission.total);
+   if(S.activeMission.remaining===0)completeMission();
+ }
+ log('Hạ '+e.name+' · +'+r+' Ryo · +'+xp+' EXP');
+ if(Math.random()<.18){let pool=DATA.gear.filter(g=>g.rarity!=='legend');let g=pool[Math.floor(Math.random()*pool.length)];if(!S.inventory.includes(g.id)){S.inventory.push(g.id);toast('Nhặt được: '+g.name)}}
+ updateUI();save()
+}
+function hitBoss(d){if(!boss)return;boss.currentHp-=d;boss.flash=.2;addFloat(boss.x||480,155,'-'+fmt(d),'#ffda79');burst(480,220,'#7bdcff',18);shake=7;if(boss.currentHp<=boss.hp*.5&&boss.phase===1){boss.phase=2;boss.damage=Math.floor(boss.damage*1.35);toast('Boss chuyển sang giai đoạn 2!');log('Boss nổi giận, sức mạnh tăng lên!')}if(boss.currentHp<=0){
+ let b=boss;boss=null;S.bossKills.push(b.id);
+ let payout=Math.floor(b.reward*2.2)+500;
+ S.ryo+=payout;S.fame+=150;
+ S.dailyProgress.d_boss=(S.dailyProgress.d_boss||0)+1;
+ xpGain(Math.floor(b.xp*1.25));
+ log('Đã hạ boss '+b.name+' · thưởng '+fmt(payout)+' Ryo');
+ if(S.activeMission&&S.activeMission.type==='boss'&&S.activeMission.bossId===b.id)completeMission(true);
+ modal('Chiến thắng!',`Bạn đã đánh bại ${b.name}. Nhận ${fmt(payout)} Ryo và ${fmt(Math.floor(b.xp*1.25))} EXP.`);
+ updateUI();renderPanel();save()
+}}
 function attack(){if(attackCd>0)return;attackCd=.32;let hit=false;if(boss){hitBoss(atk()*1.1);hit=true}else{let e=enemies.sort((a,b)=>dist(player,a)-dist(player,b))[0];if(e&&dist(player,e)<115){damageEnemy(e,atk()*(1+S.level*.025));hit=true}}if(!hit){burst(player.x+player.face*35,player.y,'#ffd27b',3)}}
 function useSkill(){if(skillCd>0)return;let learned=S.skills.filter(id=>id!=='punch');if(!learned.length){toast('Hãy học nhẫn thuật trước!');return}let sk=DATA.skills.find(x=>x.id===learned[learned.length-1]);if(S.chakra<sk.cost){toast('Không đủ chakra!');return}S.chakra-=sk.cost;skillCd=1.1;S.dailyProgress.d_skill=(S.dailyProgress.d_skill||0)+1;let d=atk()*sk.power;if(boss)hitBoss(d);else{enemies.slice().forEach(e=>{if(dist(player,e)<270)damageEnemy(e,d)})}burst(player.x,player.y,'#55caff',35);addFloat(player.x,player.y-50,sk.name,'#7edbff');toast(sk.name+'!');updateUI();save()}
 function dodge(){if(dodgeCd>0)return;dodgeCd=.8;player.dodge=.28;player.x=clamp(player.x+player.face*90,30,930);burst(player.x,player.y,'#a8dfff',8)}
@@ -419,7 +443,7 @@ function update(dt){
  let dx=0,dy=0;if(keys.w||keys.ArrowUp)dy--;if(keys.s||keys.ArrowDown)dy++;if(keys.a||keys.ArrowLeft){dx--;player.face=-1}if(keys.d||keys.ArrowRight){dx++;player.face=1}
  let len=Math.hypot(dx,dy)||1;player.x=clamp(player.x+dx/len*190*dt,30,930);player.y=clamp(player.y+dy/len*160*dt,110,500);player.anim+=dt*8;
  if(keys.j)attack();if(keys.k)dodge();if(keys.u)useSkill();if(keys.i){keys.i=false;interact()}
- if(!boss){enemySpawn-=dt;if(enemySpawn<=0&&enemies.length<4){spawnEnemy();enemySpawn=3.2+Math.random()*2.5}}
+ tickMissionSpawn(dt);
  enemies.forEach(e=>{let d=dist(e,player);if(d>34){e.x+=(player.x-e.x)/d*e.speed*dt;e.y+=(player.y-e.y)/d*e.speed*dt}else if(e.attack<=0){e.attack=1.25;if(player.dodge<=0){S.hp-=e.atk;player.hit=.2;addFloat(player.x,player.y-30,'-'+e.atk,'#ff5b6b');if(S.hp<=0)knockout()}}e.attack=Math.max(0,e.attack-dt);e.flash=Math.max(0,e.flash-dt)});
  if(boss){boss.attackTimer-=dt;if(boss.attackTimer<=0){boss.attackTimer=boss.phase===2?1.05:1.6;if(player.dodge<=0){let d=boss.damage;S.hp-=d;player.hit=.25;addFloat(player.x,player.y-30,'-'+d,'#ff526b');shake=8;if(S.hp<=0)knockout()}else log('Né được đòn của boss!') }boss.flash=Math.max(0,boss.flash-dt)}
  S.chakra=clamp(S.chakra+5*dt,0,S.maxChakra);S.playTime+=dt;
@@ -433,6 +457,206 @@ window.addEventListener('keydown',e=>{let k=e.key.length===1?e.key.toLowerCase()
 window.addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false});
 document.querySelectorAll('.mobilepad button').forEach(b=>{let k=b.dataset.key;b.addEventListener('touchstart',e=>{e.preventDefault();keys[k]=true},{passive:false});b.addEventListener('touchend',()=>keys[k]=false);b.addEventListener('mousedown',()=>keys[k]=true);b.addEventListener('mouseup',()=>keys[k]=false)});
 canvas.addEventListener('click',e=>{canvas.focus();let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*960,y=(e.clientY-r.top)/r.height*540;if(Math.hypot(x-player.x,y-player.y)<100)interact();else attack()});
+
+// ===================== CHIẾN DỊCH THEO TẬP =====================
+// Không có quái tự do: chỉ nhiệm vụ được nhận mới tạo đợt địch.
+const CAMPAIGN = [
+ {title:'Màn 1 — Khởi đầu của Naruto',episodes:'Tập 1–19',zone:'leaf',unlock:1,
+  intro:'Naruto tốt nghiệp Học viện, lập Đội 7 và bắt đầu nhiệm vụ đầu tiên.',
+  missions:[
+   {id:'c1w',title:'Bài kiểm tra của Đội 7',type:'wave',count:4,level:1,ryo:700,xp:260,desc:'Đánh bại 4 tên cướp tập kích gần Làng Lá.'},
+   {id:'c1b',title:'Sóng Quốc: Quỷ làng Sương Mù',type:'boss',bossId:'zabuza',level:8,ryo:1800,xp:650,desc:'Đối đầu Zabuza và bảo vệ cây cầu.'}
+  ]},
+ {title:'Màn 2 — Kỳ thi Chuunin',episodes:'Tập 20–67',zone:'forest',unlock:5,
+  intro:'Đội 7 bước vào Rừng Tử Thần và đối mặt những đối thủ nguy hiểm.',
+  missions:[
+   {id:'c2w',title:'Sinh tồn trong Rừng Tử Thần',type:'wave',count:7,level:5,ryo:1200,xp:520,desc:'Đánh bại 7 ninja canh giữ khu rừng.'},
+   {id:'c2b',title:'Kẻ săn mồi trong bóng tối',type:'boss',bossId:'orochi',level:15,ryo:3200,xp:1300,desc:'Đối đầu Orochimaru.'}
+  ]},
+ {title:'Màn 3 — Cuộc xâm lăng Làng Lá',episodes:'Tập 68–80',zone:'leaf',unlock:12,
+  intro:'Làng Lá bị tấn công. Naruto phải bảo vệ quê hương.',
+  missions:[
+   {id:'c3w',title:'Bảo vệ cổng làng',type:'wave',count:9,level:12,ryo:1800,xp:850,desc:'Đánh bại 9 ninja xâm nhập.'},
+   {id:'c3b',title:'Nhất Vĩ mất kiểm soát',type:'boss',bossId:'gaaraBoss',level:20,ryo:4500,xp:1800,desc:'Đối đầu Gaara và sức mạnh Shukaku.'}
+  ]},
+ {title:'Màn 4 — Truy tìm Tsunade',episodes:'Tập 81–135',zone:'sound',unlock:28,
+  intro:'Naruto luyện tập Rasengan và đối mặt những ninja thuộc Âm Nhẫn.',
+  missions:[
+   {id:'c4w',title:'Đột nhập căn cứ Âm Nhẫn',type:'wave',count:10,level:28,ryo:2400,xp:1100,desc:'Đánh bại 10 ninja Âm Nhẫn.'},
+   {id:'c4b',title:'Ảo thuật Sharingan',type:'boss',bossId:'itachiBoss',level:30,ryo:7000,xp:2600,desc:'Vượt qua thử thách của Itachi.'}
+  ]},
+ {title:'Màn 5 — Hành trình trưởng thành',episodes:'Tập 136–220',zone:'forest',unlock:25,
+  intro:'Sau thời gian luyện tập, Naruto trở về với sức mạnh mới.',
+  missions:[
+   {id:'c5w',title:'Thử thách sau luyện tập',type:'wave',count:12,level:25,ryo:3200,xp:1500,desc:'Đánh bại 12 ninja tinh nhuệ.'},
+   {id:'c5b',title:'Trận chiến định mệnh',type:'boss',bossId:'sasukeFinal',level:35,ryo:9000,xp:3200,desc:'Thử sức với đối thủ mạnh tại thung lũng.'}
+  ]},
+ {title:'Màn 6 — Giải cứu Kazekage',episodes:'Tập 221–252',zone:'sand',unlock:30,
+  intro:'Akatsuki bắt đầu hành động. Gaara gặp nguy hiểm.',
+  missions:[
+   {id:'c6w',title:'Truy kích sa mạc',type:'wave',count:12,level:30,ryo:4200,xp:1900,desc:'Đánh bại đội truy kích của Akatsuki.'},
+   {id:'c6b',title:'Nghệ thuật là vụ nổ',type:'boss',bossId:'deidaraBoss',level:38,ryo:11000,xp:4200,desc:'Đối đầu Deidara.'}
+  ]},
+ {title:'Màn 7 — Săn lùng Akatsuki',episodes:'Tập 253–342',zone:'sound',unlock:38,
+  intro:'Những trận chiến với các thành viên Akatsuki ngày càng khốc liệt.',
+  missions:[
+   {id:'c7w',title:'Truy dấu tổ chức áo choàng mây đỏ',type:'wave',count:15,level:38,ryo:6000,xp:2600,desc:'Đánh bại 15 thành viên và tay sai.'},
+   {id:'c7b',title:'Anh em Uchiha',type:'boss',bossId:'itachiBoss',level:42,ryo:14000,xp:5200,desc:'Trận chiến lớn với Itachi.'}
+  ]},
+ {title:'Màn 8 — Pain tấn công Làng Lá',episodes:'Tập 343–375',zone:'rain',unlock:45,
+  intro:'Pain xuất hiện. Làng Lá đứng trước hiểm họa chưa từng có.',
+  missions:[
+   {id:'c8w',title:'Phòng tuyến Làng Mưa',type:'wave',count:16,level:45,ryo:8000,xp:3400,desc:'Đánh bại 16 ninja Làng Mưa.'},
+   {id:'c8b',title:'Thiên Đạo Pain',type:'boss',bossId:'painBoss',level:50,ryo:18000,xp:7000,desc:'Đánh bại Pain – Thiên Đạo.'}
+  ]},
+ {title:'Màn 9 — Đại chiến Ninja lần thứ tư',episodes:'Tập 376–479',zone:'war',unlock:55,
+  intro:'Liên minh nhẫn giả đối đầu quân đội Zetsu và những thế lực huyền thoại.',
+  missions:[
+   {id:'c9w',title:'Chiến trường liên minh',type:'wave',count:20,level:55,ryo:12000,xp:5000,desc:'Đánh bại 20 quân địch trên chiến trường.'},
+   {id:'c9b',title:'Mặt nạ của Obito',type:'boss',bossId:'obitoBoss',level:60,ryo:26000,xp:9500,desc:'Đối đầu Obito và sức mạnh Thập Vĩ.'}
+  ]},
+ {title:'Màn 10 — Trận chiến cuối cùng',episodes:'Tập 480–720',zone:'moon',unlock:68,
+  intro:'Số phận thế giới nhẫn giả được quyết định trong trận chiến cuối.',
+  missions:[
+   {id:'c10w',title:'Vượt qua đội quân cuối',type:'wave',count:25,level:68,ryo:18000,xp:7500,desc:'Đánh bại 25 chiến binh tinh nhuệ.'},
+   {id:'c10b',title:'Naruto đối đầu Sasuke',type:'boss',bossId:'sasukeFinal',level:72,ryo:50000,xp:18000,desc:'Hoàn thành trận chiến cuối cùng.'}
+  ]}
+];
+// Thêm boss mới nếu chưa có trong dữ liệu gốc.
+if(!DATA.bosses.some(b=>b.id==='deidaraBoss'))DATA.bosses.push(
+ {id:'deidaraBoss',name:'Deidara',zone:'sand',level:38,hp:3600,damage:68,reward:9000,xp:3800,story:'Nghệ thuật là vụ nổ!'}
+);
+if(!DATA.bosses.some(b=>b.id==='sasoriBoss'))DATA.bosses.push(
+ {id:'sasoriBoss',name:'Sasori',zone:'sand',level:35,hp:3200,damage:62,reward:8500,xp:3500,story:'Bậc thầy rối của Akatsuki.'}
+);
+if(!DATA.bosses.some(b=>b.id==='kisameBoss'))DATA.bosses.push(
+ {id:'kisameBoss',name:'Kisame Hoshigaki',zone:'wave',level:43,hp:3900,damage:74,reward:12000,xp:4800,story:'Quái vật làng Sương Mù.'}
+);
+if(!S.campaignCompleted)S.campaignCompleted=[];
+if(!S.activeMission)S.activeMission=null;
+let missionSpawnTimer=0;
+function campaignMissionList(){
+ return CAMPAIGN.flatMap((stage,si)=>stage.missions.map((m,mi)=>({...m,stageIndex:si,missionIndex:mi,stageTitle:stage.title,episodes:stage.episodes,zone:stage.zone,stageIntro:stage.intro})));
+}
+function campaignCurrentStage(){
+ let all=campaignMissionList();
+ let next=all.find(m=>!S.campaignCompleted.includes(m.id));
+ return next?next.stageIndex:CAMPAIGN.length-1;
+}
+function campaignPanel(){
+ let stageIndex=campaignCurrentStage();
+ let stage=CAMPAIGN[stageIndex];
+ let all=campaignMissionList();
+ let active=S.activeMission;
+ return `<div class="panelhead"><h2>🎬 Chiến dịch Naruto</h2><span>${S.campaignCompleted.length}/${all.length} nhiệm vụ hoàn thành</span></div>
+ <div class="storybox"><b>${stage.title}</b> · ${stage.episodes}<br>${stage.intro}<br><span style="color:#ffd36e">Chỉ chiến đấu sau khi nhấn Nhận nhiệm vụ.</span></div>
+ <div class="progress"><span style="width:${S.campaignCompleted.length/all.length*100}%"></span></div>
+ ${CAMPAIGN.map((st,si)=>`<div style="margin-top:13px"><div class="panelhead"><h2 style="font-size:14px">${st.title}</h2><span>${st.episodes}</span></div>
+ <div class="storybox">${st.intro}</div>
+ ${st.missions.map(m=>{
+  let done=S.campaignCompleted.includes(m.id),isActive=active&&active.id===m.id;
+  let previous=campaignMissionList().slice(0,campaignMissionList().findIndex(x=>x.id===m.id)).every(x=>S.campaignCompleted.includes(x.id));
+  let enough=S.level>=m.level,where=S.zone===m.zone;
+  let status=done?'ĐÃ HOÀN THÀNH':isActive?'ĐANG THỰC HIỆN':!previous?'CHƯA MỞ':!enough?'CẦN CẤP '+m.level: 'SẴN SÀNG';
+  return `<div class="quest"><div style="flex:1"><strong>${m.type==='boss'?'👹':'⚔️'} ${m.title}</strong><small>${m.desc}<br>Yêu cầu: Lv.${m.level} · ${zoneName(m.zone)} · ${status}</small>
+  ${isActive&&m.type==='wave'?`<div class="progress"><span style="width:${(active.killed/active.total)*100}%"></span></div><small>Đã hạ ${active.killed}/${active.total}</small>`:''}
+  </div>${done?'<b>✅</b>':isActive?button('Đang chạy','', 'action dark',true):button('Nhận nhiệm vụ',`acceptMission('${m.id}')`,'action',!previous||!enough||!!active)}</div>`;
+ }).join('')}</div>`).join('')}
+ ${active?`<div class="storybox" style="margin-top:12px">Nhiệm vụ đang chạy: <b>${active.title}</b>. ${active.type==='wave'?'Hãy tiêu diệt đủ số địch; sau đó đợt spawn sẽ dừng.':'Hãy đánh bại boss để kết thúc nhiệm vụ.'}</div>${button('Hủy nhiệm vụ',`cancelMission()`,'action dark')}</div>`:''}`;
+}
+function acceptMission(id){
+ let m=campaignMissionList().find(x=>x.id===id);
+ if(!m||S.activeMission||S.campaignCompleted.includes(id))return;
+ let idx=campaignMissionList().findIndex(x=>x.id===id);
+ if(!campaignMissionList().slice(0,idx).every(x=>S.campaignCompleted.includes(x.id))){toast('Hãy hoàn thành nhiệm vụ trước đó.');return}
+ if(S.level<m.level){toast('Cần đạt cấp '+m.level+' trước.');return}
+ if(S.zone!==m.zone){toast('Hãy di chuyển đến '+zoneName(m.zone)+' trước.');return}
+ S.activeMission={id:m.id,title:m.title,type:m.type,total:m.count||0,killed:0,remaining:m.count||0,bossId:m.bossId,ryo:m.ryo,xp:m.xp,zone:m.zone};
+ enemies=[];boss=null;missionSpawnTimer=.35;
+ log('Đã nhận nhiệm vụ: '+m.title);toast('Nhiệm vụ bắt đầu: '+m.title);
+ if(m.type==='boss'){
+  let b=DATA.bosses.find(x=>x.id===m.bossId);
+  if(!b){toast('Boss chưa được cấu hình.');S.activeMission=null;return}
+  boss={...b,currentHp:b.hp,phase:1,attackTimer:1.2,flash:0};
+  log('BOSS XUẤT HIỆN: '+b.name);
+ }else{
+  spawnMissionEnemy();
+ }
+ updateUI();renderPanel();save();
+}
+function spawnMissionEnemy(){
+ let m=S.activeMission;if(!m||m.type!=='wave'||m.remaining<=0||enemies.length>=3)return;
+ let lv=Math.max(1,Math.floor(S.level*.8));
+ let e={name:zone().enemy||'Ninja địch',x:100+Math.random()*760,y:120+Math.random()*330,
+ hp:55+lv*20,maxHp:55+lv*20,atk:Math.max(4,4+lv*1.2),level:lv,
+ speed:34+Math.random()*18,attack:0,flash:0,missionEnemy:true};
+ enemies.push(e);m.spawned=(m.spawned||0)+1;
+}
+function tickMissionSpawn(dt){
+ let m=S.activeMission;
+ if(!m||m.type!=='wave'||m.remaining<=0)return;
+ missionSpawnTimer-=dt;
+ if(missionSpawnTimer<=0&&enemies.length<3&&((m.spawned||0)<m.total)){
+  spawnMissionEnemy();missionSpawnTimer=1.0;
+ }
+}
+function completeMission(isBoss=false){
+ let m=S.activeMission;if(!m)return;
+ enemies=[];boss=null;S.campaignCompleted=S.campaignCompleted||[];
+ if(!S.campaignCompleted.includes(m.id))S.campaignCompleted.push(m.id);
+ let bonus=m.ryo+(isBoss?Math.floor(m.ryo*.5):0);
+ S.ryo+=bonus;S.fame+=75;
+ let extraXp=Math.floor(m.xp*.5);xpGain(extraXp);
+ log('Hoàn thành nhiệm vụ: '+m.title+' · thưởng thêm '+fmt(bonus)+' Ryo');
+ S.activeMission=null;missionSpawnTimer=0;
+ toast('Nhiệm vụ hoàn thành! +'+fmt(bonus)+' Ryo');
+ updateUI();renderPanel();save();
+}
+function cancelMission(){
+ if(!S.activeMission)return;
+ modal('Bỏ nhiệm vụ?', 'Tiến độ nhiệm vụ hiện tại sẽ bị hủy. Bạn có thể nhận lại sau.',()=>{
+  S.activeMission=null;enemies=[];boss=null;updateUI();renderPanel();save();toast('Đã hủy nhiệm vụ.');
+ });
+}
+// Boss raid cũng cần nhận khiêu chiến chủ động, không tự sinh.
+const oldStartBoss=startBoss;
+startBoss=function(id){
+ let b=DATA.bosses.find(x=>x.id===id);
+ if(!b||S.level<b.level||S.zone!==b.zone||S.bossKills.includes(id))return;
+ if(!S.activeMission){
+  toast('Hãy nhận nhiệm vụ chiến dịch để bắt đầu trận đấu.');
+  setPage('story');return;
+ }
+ if(S.activeMission.type!=='boss'||S.activeMission.bossId!==id){
+  toast('Boss này không thuộc nhiệm vụ hiện tại.');return;
+ }
+ oldStartBoss(id);
+};
+const oldRaidPanel=raidPanel;
+raidPanel=function(){
+ return `<div class="panelhead"><h2>☁️ Akatsuki & Boss Raid</h2><span>Boss chỉ xuất hiện khi nhận nhiệm vụ</span></div>
+ <div class="storybox">Muốn đánh boss, hãy vào Chiến dịch và nhận nhiệm vụ tương ứng. Hoàn thành boss sẽ nhận phần thưởng lớn.</div>
+ <div class="gridcards">${DATA.bosses.map(b=>`<div class="item"><h4>${b.name}</h4><p>${b.story}</p><div class="rowbetween"><span>Lv.${b.level} · HP ${fmt(b.hp)}</span><b>${fmt(Math.floor(b.reward*2.2)+500)} Ryo</b></div><span class="tag">${S.bossKills.includes(b.id)?'ĐÃ ĐÁNH BẠI':'NHIỆM VỤ CHIẾN DỊCH'}</span></div>`).join('')}</div>`;
+};
+const oldInteract=interact;
+interact=function(){
+ if(S.activeMission&&S.activeMission.type==='talk'){
+  completeMission();return;
+ }
+ oldInteract();
+};
+// Prevent attacks outside an accepted battle.
+const oldAttack=attack;
+attack=function(){
+ if(!S.activeMission){toast('Hãy nhận nhiệm vụ trước khi chiến đấu.');return}
+ oldAttack();
+};
+const oldUseSkill=useSkill;
+useSkill=function(){
+ if(!S.activeMission){toast('Hãy nhận nhiệm vụ trước khi dùng nhẫn thuật.');return}
+ oldUseSkill();
+};
+
 makeNPCs();updateUI();renderPanel();log('Chào mừng đến với Shinobi Legacy. Hãy nói chuyện với Iruka để bắt đầu.');requestAnimationFrame(loop);
 </script>
 </body>
