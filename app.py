@@ -76,6 +76,12 @@ button{font:inherit;cursor:pointer;border:0}
 .hudchip{background:#111c2d;border:1px solid #34445f;border-radius:9px;padding:6px 9px;font-size:11px;color:#c8d5e8}
 .hudchip b{color:#fff}
 .controls{font-size:11px;color:#91a2bc;padding:8px 4px 1px}
+.skillSlots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.skillSlot{min-height:78px;text-align:left;padding:9px;border-radius:11px;border:1px solid #435773;background:linear-gradient(145deg,#172942,#0b1423);color:#eaf3ff;display:flex;flex-direction:column;gap:5px;transition:.18s}
+.skillSlot b{font-size:12px}.skillSlot small,.skillSlot em{font-size:10px;color:#91a9c5;font-style:normal}.skillSlot.selected{border-color:#55d8ff;box-shadow:0 0 0 2px #55d8ff33,0 0 20px #35bfff22;transform:translateY(-2px)}
+.skillSlot.filled{background:linear-gradient(145deg,#19364b,#111a2b)}.skillEquipped{border-color:#397d83;box-shadow:inset 0 0 20px #35d9d011}
+@media(max-width:700px){.skillSlots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 .side{display:flex;flex-direction:column;gap:10px}
 .card{background:linear-gradient(145deg,#142137,#0d1626);border:1px solid #34445f;border-radius:14px;padding:12px}
 .card h3{font-size:13px;margin:0 0 10px;letter-spacing:.8px;text-transform:uppercase;color:#ffca68}
@@ -276,7 +282,7 @@ const fresh=()=>({
  version:1,name:'Naruto Uzumaki',hero:'naruto',level:1,xp:0,xpNeed:100,ryo:250,fame:0,
  hp:100,maxHp:100,chakra:50,maxChakra:50,baseAtk:12,zone:'leaf',x:470,y:350,
  kills:0,bossKills:[],unlockedZones:['leaf'],unlockedHeroes:['naruto'],
- unlockedSkills:['punch'],skills:['punch'],inventory:[],equipped:{weapon:null,armor:null,accessory:null},
+ unlockedSkills:['punch'],skills:['punch'],equippedSkills:['punch'],activeSkillSlot:0,inventory:[],equipped:{weapon:null,armor:null,accessory:null},
  storyIndex:0,storyTask:0,questProgress:{},dailyProgress:{},dailyClaimed:[],
  upgrades:{atk:0,hp:0,chakra:0},transforms:[],activeTransform:null,achievements:[],
  battle:null,lastDaily:new Date().toDateString(),tutorial:false,playTime:0
@@ -285,6 +291,7 @@ let S;
 try{S=JSON.parse(localStorage.getItem('shinobiLegacySave'))||fresh()}catch(e){S=fresh()}
 function normalize(){
  const f=fresh(); S={...f,...S}; S.upgrades={...f.upgrades,...S.upgrades};S.equipped={...f.equipped,...S.equipped};
+ S.skills=Array.isArray(S.skills)?S.skills:['punch'];S.equippedSkills=Array.isArray(S.equippedSkills)?S.equippedSkills:S.skills.slice(0,4);if(!S.equippedSkills.length)S.equippedSkills=['punch'];S.activeSkillSlot=clamp(Number(S.activeSkillSlot)||0,0,Math.max(0,S.equippedSkills.length-1));
  if(S.lastDaily!==new Date().toDateString()){S.dailyProgress={};S.dailyClaimed=[];S.lastDaily=new Date().toDateString()}
 }
 normalize();
@@ -343,7 +350,7 @@ function renderPanel(){
 function worldPanel(){return `<div class="panelhead"><h2>🌏 Thế giới nhẫn giả</h2><span>Khám phá khu vực trước khi nhận nhiệm vụ</span></div><div class="gridcards">${DATA.zones.map(z=>{let open=S.unlockedZones.includes(z.id);return `<div class="item"><h4>${z.name} ${open?'':'🔒'}</h4><p>${z.desc}</p><div class="rowbetween"><span>Yêu cầu cấp</span><b>${z.level}</b></div>${button(open?'Di chuyển đến đây':'Chưa mở khóa',`travel('${z.id}')`,open?'action blue':'action dark',!open||S.zone===z.id)}</div>`}).join('')}</div><div class="storybox" style="margin-top:12px">Mẹo: bản đồ là nơi nghỉ ngơi và chuẩn bị. Kẻ địch chỉ xuất hiện sau khi bạn nhận nhiệm vụ chiến đấu.</div>`}
 function storyPanel(){let c=currentChapter();return `<div class="panelhead"><h2>📜 Cốt truyện chính</h2><span>Chương ${S.storyIndex+1}/${DATA.chapters.length}</span></div><div class="storybox"><b>${c.title}</b><br>Hành trình của Naruto tiếp tục. Hoàn thành các mục tiêu để mở chương tiếp theo.</div>${c.tasks.map((t,i)=>`<div class="quest"><div><strong>${i+1}. ${t}</strong><small>${i<S.storyTask?'Đã hoàn thành':i===S.storyTask?'Mục tiêu hiện tại':'Chưa mở'}</small></div><span>${i<S.storyTask?'✅':i===S.storyTask?'⭐':'🔒'}</span></div>`).join('')}<div style="margin-top:10px">${button('Kiểm tra mục tiêu hiện tại',`storyAction()`,'action')}</div>`}
 function questPanel(){return `<div class="panelhead"><h2>🎯 Nhiệm vụ</h2><span>Hoàn thành để nhận Ryo và EXP</span></div><div class="storybox">Nhiệm vụ ngày được làm mới mỗi ngày. Nhiệm vụ cốt truyện sẽ mở vùng và boss mới.</div>${DATA.daily.map(q=>{let n=S.dailyProgress[q.id]||0,done=n>=q.target,claimed=S.dailyClaimed.includes(q.id);return `<div class="quest"><div style="flex:1"><strong>${q.name}</strong><small>${q.desc} · Thưởng ${q.reward} Ryo + ${q.xp} EXP</small><div class="progress"><span style="width:${Math.min(100,n/q.target*100)}%"></span></div></div>${button(claimed?'Đã nhận':done?'Nhận thưởng':'Đang làm',`claimDaily('${q.id}')`,claimed?'action dark':'action green',!done||claimed)}</div>`}).join('')}`}
-function skillsPanel(){return `<div class="panelhead"><h2>🌀 Nhẫn thuật</h2><span>Chakra hiện tại: ${fmt(S.chakra)}</span></div><div class="gridcards">${DATA.skills.map(sk=>{let learned=S.skills.includes(sk.id),unlocked=S.unlockedSkills.includes(sk.id);return `<div class="item"><h4>${sk.name}</h4><p>${sk.desc}</p><div class="rowbetween"><span>Sát thương x${sk.power}</span><b>${sk.cost} Chakra</b></div>${button(learned?'Đã trang bị':unlocked?'Học nhẫn thuật':'Cần cấp '+sk.level,`learnSkill('${sk.id}')`,learned?'action dark':'action blue',learned||!unlocked||S.ryo<sk.cost)}</div>`}).join('')}</div>`}
+function skillsPanel(){let slots=S.equippedSkills||['punch'];return `<div class="panelhead"><h2>🌀 Nhẫn thuật & Bộ trang bị</h2><span>Chakra: ${fmt(S.chakra)} / ${fmt(S.maxChakra)} · Tối đa 4 ô</span></div><div class="storybox"><b>⚡ Bộ nhẫn thuật đang trang bị</b><p style="margin:6px 0 0">Chọn ô đang dùng để thi triển bằng phím <b>U</b>. Nhấn <b>Q</b> để chuyển nhanh giữa các ô. Phím <b>1–4</b> chọn trực tiếp.</p><div class="skillSlots">${[0,1,2,3].map(i=>{let sk=DATA.skills.find(x=>x.id===slots[i]);return `<button class="skillSlot ${S.activeSkillSlot===i?'selected':''} ${sk?'filled':''}" onclick="selectSkillSlot(${i})"><small>Ô ${i+1}</small><b>${sk?sk.name:'Trống'}</b><em>${sk?sk.cost+' chakra':'Chưa trang bị'}</em></button>`}).join('')}</div></div><div class="gridcards">${DATA.skills.map(sk=>{let learned=S.skills.includes(sk.id),equipped=slots.includes(sk.id),unlocked=S.unlockedSkills.includes(sk.id);return `<div class="item skillCard ${equipped?'skillEquipped':''}"><div class="rowbetween"><h4>${sk.name}</h4><span>${equipped?'🟢 ĐANG TRANG BỊ':learned?'ĐÃ HỌC':unlocked?'CÓ THỂ HỌC':'🔒'}</span></div><p>${sk.desc}</p><div class="rowbetween"><span>Sát thương x${sk.power}</span><b>${sk.cost} Chakra</b></div>${!learned?button(unlocked?'Học nhẫn thuật · '+sk.cost+' Ryo':'Cần cấp '+sk.level,`learnSkill('${sk.id}')`,'action blue',!unlocked||S.ryo<sk.cost):equipped?button('↩ Tháo khỏi bộ kỹ năng',`unequipSkill('${sk.id}')`,'action dark'):button('＋ Trang bị vào ô trống',`equipSkill('${sk.id}')`,'action green',slots.filter(Boolean).length>=4)}</div>`}).join('')}</div>`}
 function heroesPanel(){return `<div class="panelhead"><h2>🥷 Nhân vật</h2><span>Chiêu mộ và chuyển đổi nhân vật</span></div><div class="gridcards">${DATA.heroes.map(h=>{let owned=S.unlockedHeroes.includes(h.id),active=S.hero===h.id;return `<div class="item"><div style="font-size:28px">${h.icon}</div><h4>${h.name}</h4><p>${h.desc}</p><div class="rowbetween"><span>Sức mạnh cơ bản</span><b>${h.power}</b></div><div class="price">${h.price?fmt(h.price)+' Ryo':'Miễn phí'}</div>${button(active?'Đang sử dụng':owned?'Chọn nhân vật':'Chiêu mộ',`chooseHero('${h.id}')`,active?'action dark':'action',active||(!owned&&(S.ryo<h.price||S.level<h.level)))}</div>`}).join('')}</div>`}
 function inventoryPanel(){let list=S.inventory.map(id=>DATA.gear.find(g=>g.id===id)).filter(Boolean);return `<div class="panelhead"><h2>🎒 Túi đồ</h2><span>${list.length} vật phẩm</span></div><div class="gridcards">${list.length?list.map(g=>`<div class="item"><h4 class="rarity-${g.rarity}">${g.name}</h4><p>${g.desc}</p><div class="rowbetween"><span>${g.type}</span><b>ATK +${g.atk} · HP +${g.hp}</b></div>${button(S.equipped[g.type]===g.id?'Đang trang bị':'Trang bị',`equip('${g.id}')`,S.equipped[g.type]===g.id?'action dark':'action blue')}</div>`).join(''):'<div class="storybox">Túi đồ đang trống. Hãy ghé cửa hàng hoặc đánh boss để tìm trang bị.</div>'}</div>`}
 function shopPanel(){return `<div class="panelhead"><h2>🏪 Cửa hàng Làng Lá</h2><span>Ryo: ${fmt(S.ryo)}</span></div><div class="gridcards">${DATA.gear.map(g=>{let owned=S.inventory.includes(g.id);return `<div class="item"><h4 class="rarity-${g.rarity}">${g.name}</h4><p>${g.desc}</p><div class="rowbetween"><span>ATK +${g.atk} · HP +${g.hp}</span><b class="price">${fmt(g.price)} Ryo</b></div>${button(owned?'Đã sở hữu':'Mua vật phẩm',`buyGear('${g.id}')`,owned?'action dark':'action',owned||S.ryo<g.price)}</div>`}).join('')}</div>`}
@@ -355,7 +362,11 @@ function storyAction(){let c=currentChapter();if(S.level<c.level){toast('Cần �
 function zoneName(id){return(DATA.zones.find(z=>z.id===id)||{}).name||id}
 function advanceStory(){let c=currentChapter();S.storyTask++;if(S.storyTask>=c.tasks.length){S.storyIndex++;S.storyTask=0;S.ryo+=500;xpGain(250);S.fame+=50;modal('Hoàn thành chương!',c.title+' đã hoàn thành. Bạn nhận 500 Ryo và 250 EXP.');}else toast('Mục tiêu đã hoàn thành!');updateUI();renderPanel();save()}
 function claimDaily(id){let q=DATA.daily.find(x=>x.id===id);if(!q||S.dailyClaimed.includes(id)||(S.dailyProgress[id]||0)<q.target)return;S.dailyClaimed.push(id);S.ryo+=q.reward;xpGain(q.xp);toast('Nhận thưởng nhiệm vụ ngày!');renderPanel();save()}
-function learnSkill(id){let sk=DATA.skills.find(x=>x.id===id);if(!sk||!S.unlockedSkills.includes(id)||S.skills.includes(id)||S.ryo<sk.cost)return;S.ryo-=sk.cost;S.skills.push(id);toast('Đã học '+sk.name);renderPanel();updateUI();save()}
+function learnSkill(id){let sk=DATA.skills.find(x=>x.id===id);if(!sk||!S.unlockedSkills.includes(id)||S.skills.includes(id)||S.ryo<sk.cost)return;S.ryo-=sk.cost;S.skills.push(id);toast('Đã học '+sk.name+' · hãy trang bị để sử dụng');renderPanel();updateUI();save()}
+function equipSkill(id){if(!S.skills.includes(id)||S.equippedSkills.includes(id))return;if(S.equippedSkills.filter(Boolean).length>=4){toast('Bộ nhẫn thuật đã đầy! Hãy tháo một chiêu trước.');return}let slot=S.equippedSkills.findIndex(x=>!x);if(slot<0)slot=S.equippedSkills.length;S.equippedSkills[slot]=id;S.activeSkillSlot=slot;toast('Đã trang bị '+DATA.skills.find(x=>x.id===id).name);renderPanel();save()}
+function unequipSkill(id){if(id==='punch'){toast('Đấm cơ bản luôn có sẵn.');return}S.equippedSkills=S.equippedSkills.filter(x=>x!==id);if(!S.equippedSkills.length)S.equippedSkills=['punch'];S.activeSkillSlot=Math.min(S.activeSkillSlot,S.equippedSkills.length-1);toast('Đã tháo nhẫn thuật');renderPanel();save()}
+function selectSkillSlot(i){if(i<0||i>3)return;if(!S.equippedSkills[i]){toast('Ô kỹ năng này đang trống.');return}S.activeSkillSlot=i;renderPanel();save();toast('Đang chọn: '+DATA.skills.find(x=>x.id===S.equippedSkills[i]).name)}
+function cycleSkillSlot(){let slots=S.equippedSkills.filter(Boolean);if(!slots.length)return;S.activeSkillSlot=(S.activeSkillSlot+1)%slots.length;toast('Đang chọn: '+DATA.skills.find(x=>x.id===slots[S.activeSkillSlot]).name);save()}
 function chooseHero(id){let h=DATA.heroes.find(x=>x.id===id);if(!h)return;if(!S.unlockedHeroes.includes(id)){if(S.level<h.level||S.ryo<h.price)return;S.ryo-=h.price;S.unlockedHeroes.push(id)}S.hero=id;S.name=h.name;S.baseAtk=h.power;S.hp=S.maxHp;toast('Đã chọn '+h.name);updateUI();renderPanel();save()}
 function buyGear(id){let g=DATA.gear.find(x=>x.id===id);if(!g||S.inventory.includes(id)||S.ryo<g.price)return;S.ryo-=g.price;S.inventory.push(id);toast('Đã mua '+g.name);renderPanel();updateUI();save()}
 function equip(id){let g=DATA.gear.find(x=>x.id===id);if(!g||!S.inventory.includes(id))return;S.equipped[g.type]=id;updateUI();renderPanel();save();toast('Đã trang bị '+g.name)}
@@ -394,16 +405,17 @@ function hitBoss(d){if(!boss)return;boss.currentHp-=d;boss.flash=.2;addFloat(bos
 function attack(){if(attackCd>0)return;attackCd=.32;let hit=false;if(boss){hitBoss(atk()*1.1);hit=true}else{let e=enemies.sort((a,b)=>dist(player,a)-dist(player,b))[0];if(e&&dist(player,e)<115){damageEnemy(e,atk()*(1+S.level*.025));hit=true}}if(!hit){burst(player.x+player.face*35,player.y,'#ffd27b',3)}}
 function useSkill(){
  if(skillCd>0)return;
- let learned=S.skills.filter(id=>id!=='punch');
- if(!learned.length){toast('Hãy học nhẫn thuật trước!');return}
- let sk=DATA.skills.find(x=>x.id===learned[learned.length-1]);
+ let equipped=(S.equippedSkills||['punch']).filter(Boolean);
+ let skillId=equipped[S.activeSkillSlot]||equipped[0]||'punch';
+ if(skillId==='punch'){toast('Hãy trang bị một nhẫn thuật để thi triển!');return}
+ let sk=DATA.skills.find(x=>x.id===skillId);if(!sk)return;
  if(S.chakra<sk.cost){toast('Không đủ chakra!');return}
  S.chakra-=sk.cost;skillCd=1.1;S.dailyProgress.d_skill=(S.dailyProgress.d_skill||0)+1;
  let d=atk()*sk.power;
  if(boss)hitBoss(d);else enemies.slice().forEach(e=>{if(dist(player,e)<310)damageEnemy(e,d)});
  let colors={clone:'#cce8ff',rasengan:'#45c9ff',wind:'#b8f7ed',kurama:'#ff9b32',sage:'#ff9c45',bijuu:'#ff4c67'};
  let color=colors[sk.id]||'#55caff';
- skillFx={id:sk.id,color:color,life:1,max:1,x:player.x,y:player.y,face:player.face,phase:0};
+ skillFx={id:sk.id,color:color,life:1.35,max:1.35,x:player.x,y:player.y,face:player.face,phase:0};
  burst(player.x+player.face*32,player.y-25,color,sk.id==='bijuu'?75:sk.id==='rasengan'?48:34);
  addFloat(player.x,player.y-65,sk.name,color);toast(sk.name+'!');
  updateUI();save()
@@ -467,9 +479,20 @@ function drawBackground(){
   ctx.fillStyle='#202d4e';ctx.beginPath();ctx.moveTo(0,300);ctx.lineTo(160,175);ctx.lineTo(270,300);ctx.lineTo(410,130);ctx.lineTo(570,300);ctx.lineTo(720,170);ctx.lineTo(960,310);ctx.lineTo(960,540);ctx.lineTo(0,540);ctx.fill();
   ctx.fillStyle='#d2e8ff22';ctx.fillRect(0,420,960,120);
  }
- // foreground path, grass and ambient light flecks
- ctx.fillStyle='#e7d09a22';ctx.beginPath();ctx.moveTo(320,540);ctx.lineTo(425,300);ctx.lineTo(550,300);ctx.lineTo(710,540);ctx.fill();
- if(id!=='wave'&&id!=='rain')for(let i=0;i<70;i++){let x=(i*137)%960,y=300+(i*59)%240;ctx.fillStyle=i%2?'#e6efb522':'#0a172b22';ctx.fillRect(x,y,2,5)}
+ // Mây nhiều lớp trôi chậm tạo chiều sâu cho bản đồ
+ ctx.save();ctx.globalAlpha=.22;ctx.fillStyle=id==='rain'?'#c5d9e8':'#fff0d0';
+ for(let i=0;i<7;i++){let cx=((i*177+worldTime*(id==='rain'?5:2))%1120)-80,cy=65+(i%3)*43;ctx.beginPath();ctx.ellipse(cx,cy,58,13,0,0,Math.PI*2);ctx.ellipse(cx+25,cy-7,34,16,0,0,Math.PI*2);ctx.ellipse(cx+49,cy,48,11,0,0,Math.PI*2);ctx.fill()}
+ ctx.restore();
+ // Con đường uốn nhẹ có viền và vệt đá, thay cho mặt đất phẳng
+ ctx.fillStyle='#101b2b44';ctx.beginPath();ctx.moveTo(250,540);ctx.quadraticCurveTo(430,390,410,300);ctx.lineTo(565,300);ctx.quadraticCurveTo(545,430,760,540);ctx.closePath();ctx.fill();
+ ctx.fillStyle=id==='sand'?'#e8c27a55':id==='rain'?'#9cb6c522':'#c7b58a33';ctx.beginPath();ctx.moveTo(300,540);ctx.quadraticCurveTo(455,405,430,300);ctx.lineTo(535,300);ctx.quadraticCurveTo(540,420,700,540);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#fff0c022';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(315,540);ctx.quadraticCurveTo(455,410,442,305);ctx.moveTo(685,540);ctx.quadraticCurveTo(520,420,548,305);ctx.stroke();
+ // Đá lát / cát vụn theo từng vùng
+ for(let i=0;i<42;i++){let x=(i*173+31)%960,y=315+(i*71)%225;if((x>365&&x<600&&y>340))continue;ctx.fillStyle=i%2?'#e8e2c522':'#101a2b22';ctx.beginPath();ctx.ellipse(x,y,3+(i%4),1.5+(i%2),i*.3,0,Math.PI*2);ctx.fill()}
+ // Cỏ, bụi cây và đom đóm chuyển động
+ if(id!=='wave'&&id!=='rain'&&id!=='sand')for(let i=0;i<95;i++){let x=(i*137)%960,y=315+(i*59)%225;ctx.strokeStyle=i%2?'#9bd58a66':'#d2e8a044';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-2+(i%5),y-5-(i%4)*2);ctx.stroke()}
+ for(let i=0;i<12;i++){let x=(i*97+Math.sin(worldTime*1.4+i)*18)%960,y=170+(i*53)%320;ctx.fillStyle='#fff2a077';ctx.beginPath();ctx.arc(x,y,1.5+(i%2),0,Math.PI*2);ctx.fill()}
+ if(id==='leaf'){ctx.fillStyle='#d7e8ff22';ctx.fillRect(0,420,960,120);for(let i=0;i<5;i++){ctx.fillStyle='#f1d7a022';ctx.fillRect(80+i*190,390+(i%2)*24,42,3)}}
  // vignette
  let vg=ctx.createRadialGradient(480,270,160,480,270,590);vg.addColorStop(.55,'#00000000');vg.addColorStop(1,'#07101b88');ctx.fillStyle=vg;ctx.fillRect(0,0,960,540);
 }
@@ -518,7 +541,7 @@ function update(dt){
 function knockout(){S.hp=Math.max(1,Math.floor(S.maxHp*.45));S.chakra=Math.floor(S.maxChakra*.5);player.x=480;player.y=420;enemies=[];boss=null;S.ryo=Math.max(0,S.ryo-Math.floor(S.ryo*.05));modal('Bạn đã bị đánh bại','Bạn được đưa về điểm an toàn. Mất 5% Ryo đang có, nhưng không mất cấp độ.');log('Hồi sinh tại điểm an toàn.');save()}
 function loop(t){let dt=Math.min(.033,(t-lastTimeFrame)/1000||0);lastTimeFrame=t;update(dt);draw();requestAnimationFrame(loop)}
 let lastTimeFrame=0;
-window.addEventListener('keydown',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys[k]=true;if(k===' '&&enemies.length)target=enemies[0]});
+window.addEventListener('keydown',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys[k]=true;if(k===' '&&enemies.length)target=enemies[0];if(k==='q')cycleSkillSlot();if(['1','2','3','4'].includes(k))selectSkillSlot(Number(k)-1)});
 window.addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false});
 document.querySelectorAll('.mobilepad button').forEach(b=>{let k=b.dataset.key;b.addEventListener('touchstart',e=>{e.preventDefault();keys[k]=true},{passive:false});b.addEventListener('touchend',()=>keys[k]=false);b.addEventListener('mousedown',()=>keys[k]=true);b.addEventListener('mouseup',()=>keys[k]=false)});
 canvas.addEventListener('click',e=>{canvas.focus();let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*960,y=(e.clientY-r.top)/r.height*540;if(Math.hypot(x-player.x,y-player.y)<100)interact();else attack()});
