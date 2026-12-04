@@ -399,7 +399,7 @@ function killReward(e){
  if(Math.random()<.18){let pool=DATA.gear.filter(g=>g.rarity!=='legend');let g=pool[Math.floor(Math.random()*pool.length)];if(!S.inventory.includes(g.id)){S.inventory.push(g.id);toast('Nhặt được: '+g.name)}}
  updateUI();save()
 }
-function hitBoss(d){if(!boss)return;boss.currentHp-=d;boss.flash=.2;addFloat(boss.x||480,155,'-'+fmt(d),'#ffda79');burst(480,220,'#7bdcff',18);shake=7;if(boss.currentHp<=boss.hp*.5&&boss.phase===1){boss.phase=2;boss.damage=Math.floor(boss.damage*1.35);toast('Boss chuyển sang giai đoạn 2!');log('Boss nổi giận, sức mạnh tăng lên!')}if(boss.currentHp<=0){
+function hitBoss(d){if(!boss)return;boss.currentHp-=d;boss.flash=.2;addFloat(boss.x||480,155,'-'+fmt(d),'#ffda79');burst(480,220,'#7bdcff',18);shake=7;if(boss.currentHp<=boss.hp*.5&&boss.phase===1){boss.phase=2;boss.damage=Math.floor(boss.damage*1.18);toast('Boss chuyển sang giai đoạn 2!');log('Boss nổi giận, sức mạnh tăng lên!')}if(boss.currentHp<=0){
  let b=boss;boss=null;S.bossKills.push(b.id);
  let payout=Math.floor(b.reward*2.2)+500;
  S.ryo+=payout;S.fame+=150;
@@ -542,7 +542,7 @@ function update(dt){
  tickMissionSpawn(dt);
  enemies.forEach(e=>{let d=dist(e,player);if(d>34){e.x+=(player.x-e.x)/d*e.speed*dt;e.y+=(player.y-e.y)/d*e.speed*dt}else if(e.attack<=0){e.attack=1.25;if(player.dodge<=0){S.hp-=e.atk;player.hit=.2;addFloat(player.x,player.y-30,'-'+e.atk,'#ff5b6b');if(S.hp<=0)knockout()}}e.attack=Math.max(0,e.attack-dt);e.flash=Math.max(0,e.flash-dt)});
  if(boss){boss.attackTimer-=dt;if(boss.attackTimer<=0){boss.attackTimer=boss.phase===2?1.05:1.6;if(player.dodge<=0){let d=boss.damage;S.hp-=d;player.hit=.25;addFloat(player.x,player.y-30,'-'+d,'#ff526b');shake=8;if(S.hp<=0)knockout()}else log('Né được đòn của boss!') }boss.flash=Math.max(0,boss.flash-dt)}
- S.chakra=clamp(S.chakra+5*dt,0,S.maxChakra);S.playTime+=dt;
+ S.chakra=clamp(S.chakra+12*dt,0,S.maxChakra);S.playTime+=dt;
  if(Math.floor(S.playTime)%20===0&&Math.floor(S.playTime)!==lastTime){lastTime=Math.floor(S.playTime);save()}
  updateUI();
 }
@@ -917,6 +917,89 @@ updateUI=function(){_signatureUpdateUI();let h=DATA.heroes.find(x=>x.id===S.hero
 
 window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='o'){e.preventDefault();useHeroSignature()}});
 makeNPCs();updateUI();renderPanel();log('Chào mừng đến với Shinobi Legacy. Hãy nói chuyện với Iruka để bắt đầu.');requestAnimationFrame(loop);
+
+// === PATCH 2026-12: Jutsu, Chakra, Boss balance & fail-safe missions ===
+// Signature techniques for the original roster (Naruto, Sakura, Sasuke, Kakashi, Gaara, Itachi, Pain, Madara).
+Object.assign(HERO_SIGNATURES,{
+ naruto:{name:'Phong Độn: Rasenshuriken',desc:'Rasenshuriken xoáy chakra cắt xuyên chiến trường.',cost:85,power:9.5,color:'#ff9b32',fx:'wind'},
+ sakura:{name:'Bách Hào Chi Thuật',desc:'Giải phóng chakra tích trữ, tung cú đấm long trời.',cost:75,power:9.2,color:'#ff75b8',fx:'bijuu'},
+ sasuke:{name:'Kirin – Lôi Kỳ Lân',desc:'Triệu hồi lôi đình khổng lồ giáng xuống mục tiêu.',cost:95,power:11.5,color:'#8c9eff',fx:'wind'},
+ kakashi:{name:'Kamui Lôi Thiết',desc:'Lôi thiết kết hợp Kamui xuyên phá phòng thủ.',cost:90,power:10.5,color:'#8deaff',fx:'rasengan'},
+ gaara:{name:'Sa Bộc Đại Táng',desc:'Cát khổng lồ nghiền nát kẻ địch.',cost:80,power:10,color:'#d9b18a',fx:'sage'},
+ itachi:{name:'Susanoo: Thập Quyền Kiếm',desc:'Susanoo vung kiếm phong ấn đối thủ.',cost:110,power:13,color:'#e45b55',fx:'bijuu'},
+ pain:{name:'Địa Bộc Thiên Tinh',desc:'Tạo khối cầu hấp dẫn nghiền ép chiến trường.',cost:125,power:14,color:'#b9a4ff',fx:'sage'},
+ madara:{name:'Thiên Ngại Chấn Tinh',desc:'Triệu hồi thiên thạch khổng lồ từ bầu trời.',cost:140,power:16,color:'#d58cff',fx:'bijuu'}
+});
+Object.keys(HERO_SIGNATURES).forEach(id=>{let h=DATA.heroes.find(x=>x.id===id);if(h)h.signature=id});
+// Raise chakra pool to around 500 from the start, with strong growth on level-ups.
+maxCP=function(){return 500+Math.max(0,(S.level||1)-1)*75+(S.upgrades?.chakra||0)*100};
+S.maxChakra=maxCP();S.chakra=Math.max(Number(S.chakra)||0,500);S.chakra=Math.min(S.chakra,S.maxChakra);
+// Add a larger jutsu catalogue. New techniques are available to learn with Ryo, without level gates.
+const EXTRA_JUTSU_2026=[
+ {id:'chidori',name:'Thiên Điểu – Chidori',cost:65,level:1,power:5.8,desc:'Lôi độn tập trung trong lòng bàn tay, lao xuyên mục tiêu.'},
+ {id:'amaterasu',name:'Amaterasu – Thiên Chiếu',cost:105,level:1,power:8.8,desc:'Ngọn hắc hỏa bất diệt thiêu đốt kẻ địch.'},
+ {id:'tsukuyomi',name:'Tsukuyomi – Nguyệt Độc',cost:95,level:1,power:8.2,desc:'Ảo thuật Mangekyou gây sát thương tinh thần.'},
+ {id:'fireball',name:'Hỏa Độn: Hào Hỏa Cầu',cost:45,level:1,power:5.1,desc:'Phun cầu lửa lớn tấn công diện rộng.'},
+ {id:'dragonflame',name:'Hỏa Long Đạn',cost:70,level:1,power:6.7,desc:'Hỏa long truy đuổi và thiêu cháy đối thủ.'},
+ {id:'kirin',name:'Lôi Độn: Kirin',cost:135,level:1,power:12.5,desc:'Lôi thú khổng lồ giáng xuống chiến trường.'},
+ {id:'sandcoffin',name:'Sa Phược Quan Tài',cost:60,level:1,power:6.2,desc:'Cát trói chặt và nghiền ép mục tiêu.'},
+ {id:'shadowbind',name:'Ảnh Tử Chước',cost:55,level:1,power:5.7,desc:'Bóng tối trói chân nhiều kẻ địch.'},
+ {id:'healing',name:'Chưởng Tiên Thuật',cost:80,level:1,power:0,desc:'Hồi phục một lượng lớn HP cho bản thân.'},
+ {id:'waterdragon',name:'Thủy Độn: Thủy Long Đạn',cost:75,level:1,power:7.1,desc:'Thủy long lao tới cuốn phăng đối thủ.'},
+ {id:'rasenshuriken',name:'Phong Độn: Rasenshuriken',cost:120,level:1,power:11.5,desc:'Phi tiêu chakra gió cắt xuyên mọi phòng thủ.'},
+ {id:'susanoo',name:'Susanoo',cost:150,level:1,power:13.5,desc:'Hiện thân chiến thần chakra, tung đòn hủy diệt.'},
+ {id:'shinra',name:'Thần La Thiên Chinh',cost:110,level:1,power:10.2,desc:'Sóng lực đẩy lùi và nghiền nát kẻ địch.'},
+ {id:'eightgates',name:'Bát Môn Độn Giáp: Khai Môn',cost:100,level:1,power:10.8,desc:'Giải phóng giới hạn thể thuật trong một đòn tốc độ cao.'}
+];
+EXTRA_JUTSU_2026.forEach(sk=>{if(!DATA.skills.some(x=>x.id===sk.id))DATA.skills.push(sk);if(!S.unlockedSkills.includes(sk.id))S.unlockedSkills.push(sk.id)});
+// Learning any added/standard jutsu requires only Ryo, never level.
+learnSkill=function(id){
+ let sk=DATA.skills.find(x=>x.id===id);if(!sk||S.skills.includes(id))return;
+ if(!S.unlockedSkills.includes(id)){S.unlockedSkills.push(id)}
+ if(S.ryo<(sk.cost||0)){toast('Cần '+fmt(sk.cost||0)+' Ryo để học '+sk.name+'.');return}
+ S.ryo-=sk.cost||0;S.skills.push(id);toast('Đã học '+sk.name+' · hãy trang bị vào 1 trong 4 ô');renderPanel();updateUI();save();
+};
+// Increase regular jutsu damage and add healing support.
+useSkill=function(){
+ if(skillCd>0)return;
+ if(!S.activeMission&&!boss){toast('Hãy nhận nhiệm vụ hoặc khiêu chiến boss trước.');return}
+ let equipped=(S.equippedSkills||[]).filter(Boolean),skillId=equipped[S.activeSkillSlot]||equipped[0];
+ if(!skillId){toast('Hãy trang bị một nhẫn thuật trước!');return}
+ let sk=DATA.skills.find(x=>x.id===skillId);if(!sk)return;
+ if(S.chakra<sk.cost){toast('Không đủ chakra!');return}
+ S.chakra-=sk.cost;skillCd=1.05;S.dailyProgress.d_skill=(S.dailyProgress.d_skill||0)+1;
+ if(sk.id==='healing'){let healed=Math.floor(S.maxHp*.42);S.hp=Math.min(S.maxHp,S.hp+healed);addFloat(player.x,player.y-65,'+'+healed,'#7dffb0');toast('Chưởng Tiên Thuật: hồi '+healed+' HP!')}
+ else{
+  let d=atk()*sk.power*1.75;
+  if(boss)hitBoss(d);else enemies.slice().forEach(e=>{if(dist(player,e)<380)damageEnemy(e,d)});
+  let col=({chidori:'#8deaff',amaterasu:'#ff4d36',tsukuyomi:'#b58cff',fireball:'#ff7b32',dragonflame:'#ff5b2e',kirin:'#9dbbff',sandcoffin:'#d6b17b',shadowbind:'#a78bfa',waterdragon:'#48cfff',rasenshuriken:'#b8f7ed',susanoo:'#8b72ff',shinra:'#ffb0d0',eightgates:'#ff4d42'})[sk.id]||'#55caff';
+  skillFx={id:sk.id,color:col,life:1.45,max:1.45,x:player.x,y:player.y,face:player.face,phase:0};
+  burst(player.x+player.face*38,player.y-25,col,sk.power>=10?80:48);addFloat(player.x,player.y-65,sk.name,col);toast(sk.name+'!');
+ }
+ updateUI();save();
+};
+// Signature attacks are also stronger, with a more generous chakra pool.
+useHeroSignature=function(){
+ if(!S.activeMission&&!boss){toast('Hãy nhận nhiệm vụ hoặc khiêu chiến boss trước!');return}
+ const h=DATA.heroes.find(x=>x.id===S.hero),sk=h&&HERO_SIGNATURES[h.signature];if(!sk){toast('Nhân vật này chưa có chiêu đặc trưng.');return}
+ if(skillCd>0){toast('Chiêu thức đang hồi!');return}if(S.chakra<sk.cost){toast('Không đủ chakra!');return}
+ S.chakra-=sk.cost;skillCd=1.5;S.dailyProgress.d_skill=(S.dailyProgress.d_skill||0)+1;
+ const d=atk()*sk.power*1.55;if(boss)hitBoss(d);else enemies.slice().forEach(e=>{if(dist(player,e)<390)damageEnemy(e,d)});
+ skillFx={id:sk.fx,color:sk.color,life:1.6,max:1.6,x:player.x,y:player.y,face:player.face,phase:0};burst(player.x+player.face*40,player.y-25,sk.color,75);
+ addFloat(player.x,player.y-72,sk.name,sk.color);toast(sk.name+'!');updateUI();save();
+};
+// Make bosses less tanky and reduce their damage output.
+DATA.bosses.forEach(b=>{b.hp=Math.max(260,Math.floor(b.hp*.68));b.damage=Math.max(8,Math.floor(b.damage*.72))});
+// Defeat during an active mission cancels that mission immediately, clears all battle spawns.
+const previousKnockout2026=knockout;
+knockout=function(){
+ const failed=S.activeMission;
+ if(failed){S.activeMission=null;missionSpawnTimer=0;log('Nhiệm vụ thất bại: '+failed.title+' · đã tự động hủy.');toast('Nhiệm vụ thất bại — đã tự động hủy!')}
+ enemies=[];boss=null;target=null;
+ previousKnockout2026();
+ updateUI();renderPanel();save();
+};
+
 </script>
 </body>
 </html>
@@ -932,4 +1015,3 @@ iframe{border:0!important}
 </style>
 """, unsafe_allow_html=True)
 components.html(HTML, height=1120, scrolling=True)
-
