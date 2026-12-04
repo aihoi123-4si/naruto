@@ -226,7 +226,15 @@ const DATA={
   {id:'gaara',name:'Gaara',price:7000,level:25,icon:'🏜️',power:45,desc:'Điều khiển cát phòng thủ và tấn công.'},
   {id:'itachi',name:'Itachi Uchiha',price:12000,level:35,icon:'🔴',power:68,desc:'Ảo thuật Sharingan đáng sợ.'},
   {id:'pain',name:'Pain',price:20000,level:45,icon:'☁️',power:95,desc:'Sức mạnh Lục Đạo.'},
-  {id:'madara',name:'Madara Uchiha',price:50000,level:60,icon:'🔥',power:150,desc:'Huyền thoại Uchiha.'}
+  {id:'madara',name:'Madara Uchiha',price:50000,level:60,icon:'🔥',power:150,desc:'Huyền thoại Uchiha.'},
+  {id:'minato',name:'Minato Namikaze',price:9000,level:22,icon:'⚡',power:52,signature:'minato',desc:'Tia Chớp Vàng; Phi Lôi Thần Thuật.'},
+  {id:'jiraiya',name:'Jiraiya',price:11000,level:26,icon:'🐸',power:58,signature:'jiraiya',desc:'Tam Nin huyền thoại; Tiên Nhân Thuật.'},
+  {id:'tsunade',name:'Tsunade',price:10500,level:24,icon:'💮',power:60,signature:'tsunade',desc:'Sức mạnh quái lực và Bách Hào Thuật.'},
+  {id:'rocklee',name:'Rock Lee',price:6500,level:16,icon:'🥋',power:48,signature:'rocklee',desc:'Thể thuật bậc thầy; Bát Môn Độn Giáp.'},
+  {id:'shikamaru',name:'Shikamaru Nara',price:7500,level:18,icon:'♟️',power:42,signature:'shikamaru',desc:'Chiến thuật thiên tài; Ảnh Chân Tự.'},
+  {id:'hinata',name:'Hinata Hyuga',price:7000,level:17,icon:'🪻',power:44,signature:'hinata',desc:'Bạch Nhãn và Nhu Quyền.'},
+  {id:'killerbee',name:'Killer Bee',price:16000,level:34,icon:'🎤',power:82,signature:'killerbee',desc:'Jinchuuriki Bát Vĩ; Bát Vĩ Chakra.'},
+  {id:'obito',name:'Obito Uchiha',price:24000,level:42,icon:'🌀',power:105,signature:'obito',desc:'Sharingan và Kamui.'}
  ],
  zones:[
   {id:'leaf',name:'Làng Lá',level:1,enemy:'Bandit',bg:'#3d7356',desc:'Nơi bắt đầu hành trình. Có nhiệm vụ và cửa hàng.'},
@@ -525,7 +533,7 @@ function drawNPC(n){drawNinja(n.x,n.y,'#66859b',1,.85,'npc');ctx.fillStyle='#fff
 function drawEnemy(e){drawNinja(e.x,e.y,'#7d4253',player.x<e.x?-1:1,.92,'enemy',e.flash>0);ctx.fillStyle='#08111f';ctx.fillRect(e.x-24,e.y-69,48,6);ctx.fillStyle='#e94d62';ctx.fillRect(e.x-24,e.y-69,48*Math.max(0,e.hp/e.maxHp),6);ctx.fillStyle='#fff';ctx.font='10px Arial';ctx.textAlign='center';ctx.fillText(e.name+' Lv.'+e.level,e.x,e.y-76)}
 function drawBoss(){if(!boss)return;let bx=480,by=225;boss.x=bx;boss.y=by;drawNinja(bx,by,'#8b3f53',player.x<bx?-1:1,1.7,'boss',boss.flash>0);ctx.fillStyle='#080d18cc';ctx.fillRect(210,28,540,48);ctx.strokeStyle='#ffcc68';ctx.lineWidth=2;ctx.strokeRect(210,28,540,48);ctx.fillStyle='#f4a04b';ctx.fillRect(220,51,520*Math.max(0,boss.currentHp/boss.hp),13);ctx.fillStyle='#fff';ctx.font='bold 18px Arial';ctx.textAlign='center';ctx.fillText(boss.name+'  ·  GIAI ĐOẠN '+boss.phase,480,46);ctx.font='11px Arial';ctx.fillText(fmt(Math.max(0,boss.currentHp))+' / '+fmt(boss.hp),480,88)}
 function drawEffects(dt){particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;ctx.globalAlpha=Math.max(0,p.life*1.5);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4)});ctx.globalAlpha=1;particles=particles.filter(p=>p.life>0);floaters.forEach(f=>{f.y-=30*dt;f.life-=dt;ctx.globalAlpha=Math.max(0,f.life);ctx.fillStyle=f.color;ctx.font='bold 15px Arial';ctx.textAlign='center';ctx.fillText(f.text,f.x,f.y)});ctx.globalAlpha=1;floaters=floaters.filter(f=>f.life>0)}
-function draw(){let ox=shake?(Math.random()-.5)*shake:0,oy=shake?(Math.random()-.5)*shake:0;ctx.save();ctx.translate(ox,oy);drawBackground();npcs.forEach(drawNPC);enemies.forEach(drawEnemy);drawBoss();drawNinja(player.x,player.y,'#f18b2f',player.face,1,'player',player.hit>0);drawSkillVFX();drawEffects(1/60);ctx.restore();ctx.fillStyle='#fff';ctx.font='12px Arial';ctx.textAlign='left';ctx.fillText(zone().name,18,24);ctx.fillStyle='#ffffffaa';ctx.font='10px Arial';ctx.fillText('SHINOBI LEGACY',18,42)}
+function draw(){let ox=shake?(Math.random()-.5)*shake:0,oy=shake?(Math.random()-.5)*shake:0;ctx.save();ctx.translate(ox,oy);drawBackground();npcs.forEach(drawNPC);enemies.forEach(drawEnemy);drawBoss();drawPlayerAvatar();drawSkillVFX();drawEffects(1/60);ctx.restore();ctx.fillStyle='#fff';ctx.font='12px Arial';ctx.textAlign='left';ctx.fillText(zone().name,18,24);ctx.fillStyle='#ffffffaa';ctx.font='10px Arial';ctx.fillText('SHINOBI LEGACY',18,42)}
 function update(dt){
  worldTime+=dt;attackCd=Math.max(0,attackCd-dt);dodgeCd=Math.max(0,dodgeCd-dt);skillCd=Math.max(0,skillCd-dt);player.dodge=Math.max(0,player.dodge-dt);player.hit=Math.max(0,player.hit-dt);shake=Math.max(0,shake-25*dt);
  let dx=0,dy=0;if(keys.w||keys.ArrowUp)dy--;if(keys.s||keys.ArrowDown)dy++;if(keys.a||keys.ArrowLeft){dx--;player.face=-1}if(keys.d||keys.ArrowRight){dx++;player.face=1}
@@ -650,7 +658,19 @@ if(!DATA.bosses.some(b=>b.id==='sasoriBoss'))DATA.bosses.push(
 );
 if(!DATA.bosses.some(b=>b.id==='kisameBoss'))DATA.bosses.push(
  {id:'kisameBoss',name:'Kisame Hoshigaki',zone:'wave',level:43,hp:3900,damage:74,reward:12000,xp:4800,story:'Quái vật làng Sương Mù.'}
-);
+); 
+const EXTRA_BOSSES=[
+{id:'hakuBoss',name:'Haku',zone:'wave',level:14,hp:1900,damage:42,reward:4200,xp:1500,story:'Băng Độn: Ma Kính Băng Tinh.'},
+{id:'kimimaroBoss',name:'Kimimaro',zone:'sound',level:32,hp:3900,damage:68,reward:9200,xp:3600,story:'Thi Cốt Mạch.'},
+{id:'sasoriBoss',name:'Sasori',zone:'sand',level:35,hp:4300,damage:72,reward:10500,xp:4100,story:'Bậc thầy rối Akatsuki.'},
+{id:'kakuzuBoss',name:'Kakuzu',zone:'rain',level:44,hp:5600,damage:86,reward:14500,xp:5400,story:'Năm trái tim và Ngũ Độn.'},
+{id:'hidanBoss',name:'Hidan',zone:'rain',level:40,hp:4900,damage:80,reward:12500,xp:4700,story:'Nghi thức nguyền rủa Jashin.'},
+{id:'konanBoss',name:'Konan',zone:'rain',level:46,hp:6100,damage:90,reward:16000,xp:6000,story:'Thần Giấy.'},
+{id:'danzoBoss',name:'Danzo Shimura',zone:'leaf',level:52,hp:6800,damage:98,reward:19000,xp:7200,story:'Izanagi và cánh tay Sharingan.'},
+{id:'kaguyaBoss',name:'Kaguya Otsutsuki',zone:'moon',level:78,hp:16000,damage:155,reward:42000,xp:16000,story:'Tổ mẫu chakra.'}
+];
+EXTRA_BOSSES.forEach(b=>{if(!DATA.bosses.some(x=>x.id===b.id))DATA.bosses.push(b)});
+
 if(!S.campaignCompleted)S.campaignCompleted=[];
 if(!S.activeMission)S.activeMission=null;
 let missionSpawnTimer=0;
@@ -675,11 +695,11 @@ function campaignPanel(){
  ${st.missions.map(m=>{
   let done=S.campaignCompleted.includes(m.id),isActive=active&&active.id===m.id;
   let previous=campaignMissionList().slice(0,campaignMissionList().findIndex(x=>x.id===m.id)).every(x=>S.campaignCompleted.includes(x.id));
-  let enough=S.level>=m.level,where=S.zone===m.zone;
-  let status=done?'ĐÃ HOÀN THÀNH':isActive?'ĐANG THỰC HIỆN':!previous?'CHƯA MỞ':!enough?'CẦN CẤP '+m.level: 'SẴN SÀNG';
-  return `<div class="quest"><div style="flex:1"><strong>${m.type==='boss'?'👹':'⚔️'} ${m.title}</strong><small>${m.desc}<br>Yêu cầu: Lv.${m.level} · ${zoneName(m.zone)} · ${status}${done?' · Có thể chơi lại để cày EXP/Ryo':''}</small>
+  let enough=true,where=S.zone===m.zone;
+  let status=done?'ĐÃ HOÀN THÀNH':isActive?'ĐANG THỰC HIỆN':!previous?'CHƯA MỞ':'SẴN SÀNG';
+  return `<div class="quest"><div style="flex:1"><strong>${m.type==='boss'?'👹':'⚔️'} ${m.title}</strong><small>${m.desc}<br>Khu vực: ${zoneName(m.zone)} · ${status}${done?' · Có thể chơi lại để cày EXP/Ryo':''}</small>
   ${isActive&&m.type==='wave'?`<div class="progress"><span style="width:${(active.killed/active.total)*100}%"></span></div><small>Đã hạ ${active.killed}/${active.total}</small>`:''}
-  </div>${isActive?button('Đang chạy','', 'action dark',true):button(done?'↻ Chơi lại nhiệm vụ':'Nhận nhiệm vụ',`acceptMission('${m.id}')`,'action',!previous||!enough||!!active)}</div>`;
+  </div>${isActive?button('Đang chạy','', 'action dark',true):button(done?'↻ Chơi lại nhiệm vụ':'Nhận nhiệm vụ',`acceptMission('${m.id}')`,'action',!previous||!!active)}</div>`;
  }).join('')}</div>`).join('')}
  ${active?`<div class="storybox" style="margin-top:12px">Nhiệm vụ đang chạy: <b>${active.title}</b>. ${active.type==='wave'?'Hãy tiêu diệt đủ số địch; sau đó đợt spawn sẽ dừng.':'Hãy đánh bại boss để kết thúc nhiệm vụ.'}</div>${button('Hủy nhiệm vụ',`cancelMission()`,'action dark')}</div>`:''}`;
 }
@@ -688,7 +708,6 @@ function acceptMission(id){
  if(!m||S.activeMission)return;
  let idx=campaignMissionList().findIndex(x=>x.id===id);
  if(!campaignMissionList().slice(0,idx).every(x=>S.campaignCompleted.includes(x.id))){toast('Hãy hoàn thành nhiệm vụ trước đó.');return}
- if(S.level<m.level){toast('Cần đạt cấp '+m.level+' trước.');return}
  if(S.zone!==m.zone){toast('Hãy di chuyển đến '+zoneName(m.zone)+' trước.');return}
  S.activeMission={id:m.id,title:m.title,type:m.type,total:m.count||0,killed:0,remaining:m.count||0,bossId:m.bossId,ryo:m.ryo,xp:m.xp,zone:m.zone};
  enemies=[];boss=null;missionSpawnTimer=.35;
@@ -768,15 +787,94 @@ interact=function(){
 // Prevent attacks outside an accepted battle.
 const oldAttack=attack;
 attack=function(){
- if(!S.activeMission){toast('Hãy nhận nhiệm vụ trước khi chiến đấu.');return}
+ if(!S.activeMission&&!boss){toast('Hãy nhận nhiệm vụ hoặc khiêu chiến boss trước.');return}
  oldAttack();
 };
 const oldUseSkill=useSkill;
 useSkill=function(){
- if(!S.activeMission){toast('Hãy nhận nhiệm vụ trước khi dùng nhẫn thuật.');return}
+ if(!S.activeMission&&!boss){toast('Hãy nhận nhiệm vụ hoặc khiêu chiến boss trước.');return}
  oldUseSkill();
 };
 
+
+const HERO_SIGNATURES={
+minato:{name:'Phi Lôi Thần: Rasengan',desc:'Dịch chuyển rồi tung Rasengan.',cost:24,power:4.8,color:'#ffe36b',fx:'rasengan'},
+jiraiya:{name:'Tiên Pháp: Goemon',desc:'Hỏa độn kết hợp dầu và phong độn.',cost:32,power:5.4,color:'#ff8a35',fx:'sage'},
+tsunade:{name:'Bách Hào: Thiên Thủ Cước',desc:'Nắm đấm chakra gây sát thương cực mạnh.',cost:28,power:5.2,color:'#ff75b8',fx:'bijuu'},
+rocklee:{name:'Bát Môn Độn Giáp',desc:'Bùng nổ thể thuật trong một cú Liên Hoa.',cost:26,power:5,color:'#ff4d42',fx:'wind'},
+shikamaru:{name:'Ảnh Chân Tự Thuật',desc:'Trói bóng và đánh trúng mục tiêu tầm xa.',cost:22,power:4.5,color:'#a98bdb',fx:'clone'},
+hinata:{name:'Bát Quái Lục Thập Tứ Chưởng',desc:'Nhu Quyền đánh liên hoàn.',cost:24,power:4.7,color:'#8eeaff',fx:'wind'},
+killerbee:{name:'Bát Vĩ: Vĩ Thú Ngọc',desc:'Vĩ Thú Ngọc có sức công phá khổng lồ.',cost:40,power:6.4,color:'#d7a2ff',fx:'bijuu'},
+obito:{name:'Kamui',desc:'Xoắn không gian hút mục tiêu vào dị không gian.',cost:36,power:6,color:'#b47cff',fx:'sage'}
+};
+const HERO_LOOKS={
+naruto:{coat:'#f18b2f',hair:'#ffbd36',band:'#354b65',style:'spiky',mark:'whisker'},
+sakura:{coat:'#d94f78',hair:'#e98caa',band:'#354b65',style:'bob'},
+sasuke:{coat:'#263b62',hair:'#1c2438',band:'#27384c',style:'spiky'},
+kakashi:{coat:'#526a83',hair:'#dce7f2',band:'#293a50',style:'spiky',mask:true},
+gaara:{coat:'#8c4d3b',hair:'#a94d3d',band:'#8c4d3b',style:'short'},
+itachi:{coat:'#27202d',hair:'#171a28',band:'#34384b',style:'long',cloak:true},
+pain:{coat:'#292536',hair:'#e45b55',band:'#aeb6c4',style:'spiky',cloak:true},
+madara:{coat:'#563c32',hair:'#171522',band:'#4d2b2d',style:'long'},
+minato:{coat:'#e8d8ad',hair:'#f3d34a',band:'#344b67',style:'spiky',cloak:true},
+jiraiya:{coat:'#d8d8d0',hair:'#e5e4dc',band:'#b94a42',style:'long'},
+tsunade:{coat:'#d9d0ad',hair:'#e9d06a',band:'#d9d0ad',style:'long',mark:'diamond'},
+rocklee:{coat:'#286b45',hair:'#171b25',band:'#286b45',style:'bowl'},
+shikamaru:{coat:'#415c48',hair:'#171b22',band:'#415c48',style:'spiky'},
+hinata:{coat:'#8795c8',hair:'#20283a',band:'#8795c8',style:'bob',eyes:'#b9e8ff'},
+killerbee:{coat:'#ded6b6',hair:'#a9a18d',band:'#9a8e75',style:'short',sunglasses:true},
+obito:{coat:'#342d42',hair:'#2a202a',band:'#292737',style:'spiky',cloak:true,mark:'scar'}
+};
+function drawPlayerAvatar(){
+ const l=HERO_LOOKS[S.hero]||HERO_LOOKS.naruto,x=player.x,y=player.y,face=player.face;
+ drawNinja(x,y,l.coat,face,1,'player',player.hit>0);
+ ctx.save();ctx.translate(x,y);ctx.scale(face,1);
+ if(l.cloak){ctx.fillStyle=l.coat;ctx.beginPath();ctx.moveTo(-17,-29);ctx.lineTo(-25,-5);ctx.lineTo(-18,8);ctx.lineTo(18,8);ctx.lineTo(25,-5);ctx.lineTo(17,-29);ctx.closePath();ctx.fill();ctx.strokeStyle='#e8d7b0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-13,-24);ctx.lineTo(0,-8);ctx.lineTo(13,-24);ctx.stroke()}
+ ctx.fillStyle=l.hair;ctx.beginPath();
+ if(l.style==='bob'){ctx.moveTo(-15,-47);ctx.lineTo(-18,-63);ctx.lineTo(-8,-68);ctx.lineTo(0,-61);ctx.lineTo(10,-68);ctx.lineTo(18,-59);ctx.lineTo(15,-35);ctx.lineTo(9,-40);ctx.lineTo(-10,-40);ctx.closePath()}
+ else if(l.style==='long'){ctx.moveTo(-15,-48);ctx.lineTo(-20,-66);ctx.lineTo(-7,-59);ctx.lineTo(0,-74);ctx.lineTo(8,-59);ctx.lineTo(20,-66);ctx.lineTo(15,-39);ctx.lineTo(20,-14);ctx.lineTo(11,-18);ctx.lineTo(10,-42);ctx.lineTo(-12,-42);ctx.lineTo(-12,-15);ctx.lineTo(-20,-20);ctx.closePath()}
+ else if(l.style==='bowl'){ctx.ellipse(0,-53,18,12,0,Math.PI,Math.PI*2);ctx.fillRect(-17,-54,34,8)}
+ else if(l.style==='short'){ctx.ellipse(0,-53,16,10,0,Math.PI,Math.PI*2);ctx.fillRect(-15,-54,30,5)}
+ else{ctx.moveTo(-15,-48);ctx.lineTo(-24,-68);ctx.lineTo(-8,-58);ctx.lineTo(0,-77);ctx.lineTo(8,-59);ctx.lineTo(24,-68);ctx.lineTo(15,-43);ctx.closePath()}
+ ctx.fill();ctx.fillStyle=l.band;ctx.fillRect(-15,-54,30,6);
+ if(l.mark==='whisker'){ctx.strokeStyle='#8b5b43';ctx.lineWidth=1.5;[-1,1].forEach(d=>{ctx.beginPath();ctx.moveTo(d*8,-39);ctx.lineTo(d*14,-36);ctx.moveTo(d*8,-44);ctx.lineTo(d*14,-43);ctx.stroke()})}
+ if(l.mark==='diamond'){ctx.fillStyle='#a94d78';ctx.beginPath();ctx.moveTo(0,-48);ctx.lineTo(4,-43);ctx.lineTo(0,-38);ctx.lineTo(-4,-43);ctx.fill()}
+ if(l.mark==='scar'){ctx.strokeStyle='#c77a6b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-9,-50);ctx.lineTo(-3,-39);ctx.stroke()}
+ if(l.mask){ctx.fillStyle='#d7e1e9';ctx.fillRect(-12,-41,24,9)}
+ if(l.sunglasses){ctx.fillStyle='#171d2b';ctx.fillRect(-14,-47,11,7);ctx.fillRect(3,-47,11,7);ctx.fillRect(-3,-45,6,2)}
+ if(l.eyes){ctx.fillStyle=l.eyes;ctx.fillRect(-8,-45,4,3);ctx.fillRect(5,-45,4,3)}
+ ctx.restore();
+}
+function useHeroSignature(){
+ if(!S.activeMission&&!boss){toast('Hãy nhận nhiệm vụ hoặc khiêu chiến boss trước!');return}
+ const h=DATA.heroes.find(x=>x.id===S.hero),sk=h&&HERO_SIGNATURES[h.signature];if(!sk){toast('Không có chiêu đặc trưng.');return}
+ if(skillCd>0){toast('Chiêu thức đang hồi!');return}if(S.chakra<sk.cost){toast('Không đủ chakra!');return}
+ S.chakra-=sk.cost;skillCd=1.5;S.dailyProgress.d_skill=(S.dailyProgress.d_skill||0)+1;
+ const d=atk()*sk.power;if(boss)hitBoss(d);else enemies.slice().forEach(e=>{if(dist(player,e)<360)damageEnemy(e,d)});
+ skillFx={id:sk.fx,color:sk.color,life:1.5,max:1.5,x:player.x,y:player.y,face:player.face,phase:0};burst(player.x+player.face*35,player.y-25,sk.color,55);
+ addFloat(player.x,player.y-72,sk.name,sk.color);toast(sk.name+'!');updateUI();save();
+}
+function heroesPanel(){
+ return `<div class="panelhead"><h2>🥷 Nhân vật & Biến hình</h2><span>Đổi ngoại hình trực tiếp trên bản đồ</span></div>
+ <div class="storybox">Mỗi nhân vật có màu áo, kiểu tóc và chiêu đặc trưng riêng. Nhấn <b>O</b> để dùng chiêu đặc trưng; 4 ô nhẫn thuật còn lại vẫn tự trang bị.</div>
+ <div class="gridcards">${DATA.heroes.map(h=>{let owned=S.unlockedHeroes.includes(h.id),active=S.hero===h.id,sg=HERO_SIGNATURES[h.signature];return `<div class="item"><div style="font-size:28px">${h.icon}</div><h4>${h.name}</h4><p>${h.desc}</p><div class="rowbetween"><span>Sức mạnh</span><b>${h.power}</b></div>${sg?`<div class="storybox" style="padding:8px;margin:8px 0"><b>⭐ ${sg.name}</b><small>${sg.desc}</small><small>${sg.cost} chakra · Sát thương x${sg.power}</small></div>`:''}<div class="price">${h.price?fmt(h.price)+' Ryo':'Miễn phí'}</div>${button(active?'Đang sử dụng':owned?'Chọn & biến hình':'Chiêu mộ',`chooseHero('${h.id}')`,active?'action dark':'action',active||(!owned&&(S.ryo<h.price||S.level<h.level)))}${active?button('✨ Dùng chiêu đặc trưng (O)','useHeroSignature()','action blue'):''}</div>`}).join('')}</div>`;
+}
+function chooseHero(id){
+ let h=DATA.heroes.find(x=>x.id===id);if(!h)return;
+ if(!S.unlockedHeroes.includes(id)){if(S.level<h.level||S.ryo<h.price){toast('Chưa đủ cấp hoặc Ryo để chiêu mộ.');return}S.ryo-=h.price;S.unlockedHeroes.push(id)}
+ S.hero=id;S.name=h.name;S.baseAtk=h.power;S.hp=maxHP();S.chakra=maxCP();toast('Biến hình thành '+h.name+'!');updateUI();renderPanel();save();
+}
+function raidPanel(){
+ return `<div class="panelhead"><h2>☁️ Boss Raid — Tái đấu không giới hạn</h2><span>${DATA.bosses.length} boss</span></div><div class="storybox">Đến đúng khu vực và đạt cấp đề xuất. Boss đã bị hạ vẫn có thể tái đấu, mỗi lần đều nhận Ryo và EXP.</div>
+ <div class="gridcards">${DATA.bosses.map(b=>{let done=S.bossKills.includes(b.id),ready=S.level>=b.level&&S.zone===b.zone;return `<div class="item"><h4>👹 ${b.name}</h4><p>${b.story}</p><div class="rowbetween"><span>Lv.${b.level} · HP ${fmt(b.hp)}</span><b>${fmt(Math.floor(b.reward*2.2)+500)} Ryo</b></div><small>${zoneName(b.zone)} · ${done?'Đã từng đánh bại':'Chưa đánh bại'} · Có thể tái đấu</small>${button(done?'↻ Tái đấu':'⚔️ Khiêu chiến',`startBoss('${b.id}')`,'action',!ready||!!S.activeMission)}</div>`}).join('')}</div>`;
+}
+startBoss=function(id){
+ let b=DATA.bosses.find(x=>x.id===id);if(!b||S.level<b.level||S.zone!==b.zone)return;
+ if(S.activeMission){toast('Hãy hoàn thành hoặc hủy nhiệm vụ hiện tại trước.');return}
+ boss={...b,currentHp:b.hp,phase:1,attackTimer:1.2,flash:0};enemies=[];target=boss;log('BOSS XUẤT HIỆN: '+b.name);toast('Khiêu chiến '+b.name+'!');updateUI();save();
+};
+
+window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='o'){e.preventDefault();useHeroSignature()}});
 makeNPCs();updateUI();renderPanel();log('Chào mừng đến với Shinobi Legacy. Hãy nói chuyện với Iruka để bắt đầu.');requestAnimationFrame(loop);
 </script>
 </body>
@@ -793,3 +891,4 @@ iframe{border:0!important}
 </style>
 """, unsafe_allow_html=True)
 components.html(HTML, height=1120, scrolling=True)
+
