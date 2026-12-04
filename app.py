@@ -874,6 +874,47 @@ startBoss=function(id){
  boss={...b,currentHp:b.hp,phase:1,attackTimer:1.2,flash:0};enemies=[];target=boss;log('BOSS XUẤT HIỆN: '+b.name);toast('Khiêu chiến '+b.name+'!');updateUI();save();
 };
 
+
+// === BẢN MỞ RỘNG TỰ DO: mở bản đồ, nhiệm vụ và chiêu mộ không khóa cấp ===
+// Mở tất cả khu vực ngay cả với save cũ.
+S.unlockedZones=DATA.zones.map(z=>z.id);
+S.unlockedHeroes=Array.from(new Set([...(S.unlockedHeroes||[]),'naruto']));
+function worldPanel(){return `<div class="panelhead"><h2>🌏 Thế giới nhẫn giả — Tự do khám phá</h2><span>Đã mở ${DATA.zones.length}/${DATA.zones.length} khu vực</span></div><div class="gridcards">${DATA.zones.map(z=>`<div class="item"><h4>🗺️ ${z.name}</h4><p>${z.desc}</p><div class="rowbetween"><span>Khu vực tự do</span><b>ĐÃ MỞ</b></div>${button(S.zone===z.id?'Đang ở đây':'Di chuyển đến đây',`travel('${z.id}')`,S.zone===z.id?'action dark':'action blue',S.zone===z.id)}</div>`).join('')}</div><div class="storybox" style="margin-top:12px">Tất cả bản đồ đã mở, không yêu cầu cấp độ. Bạn có thể đến bất kỳ nơi nào bất cứ lúc nào.</div>`}
+travel=function(id){let z=DATA.zones.find(x=>x.id===id);if(!z)return;S.unlockedZones=DATA.zones.map(v=>v.id);S.zone=id;S.x=480;S.y=360;player.x=480;player.y=360;enemies=[];boss=null;target=null;log('Di chuyển đến '+z.name);updateUI();renderPanel();save();toast('Đã đến '+z.name)};
+function campaignPanel(){
+ let all=campaignMissionList(),active=S.activeMission;
+ return `<div class="panelhead"><h2>🎬 Chiến dịch Naruto — Tự do nhận nhiệm vụ</h2><span>${(S.campaignCompleted||[]).length}/${all.length} nhiệm vụ đã hoàn thành</span></div>
+ <div class="storybox">Bạn có thể nhận bất kỳ nhiệm vụ nào, không cần hoàn thành nhiệm vụ trước, không yêu cầu cấp độ và game tự đưa bạn đến đúng bản đồ. Nhiệm vụ đã xong có thể chơi lại.</div>
+ <div class="progress"><span style="width:${(S.campaignCompleted||[]).length/all.length*100}%"></span></div>
+ ${CAMPAIGN.map(st=>`<div style="margin-top:13px"><div class="panelhead"><h2 style="font-size:14px">${st.title}</h2><span>${st.episodes}</span></div><div class="storybox">${st.intro}</div>${st.missions.map(m=>{let done=(S.campaignCompleted||[]).includes(m.id),isActive=active&&active.id===m.id;return `<div class="quest"><div style="flex:1"><strong>${m.type==='boss'?'👹':'⚔️'} ${m.title}</strong><small>${m.desc}<br>Khu vực: ${zoneName(m.zone)} · ${done?'ĐÃ HOÀN THÀNH · Có thể chơi lại':isActive?'ĐANG THỰC HIỆN':'SẴN SÀNG'}</small>${isActive&&m.type==='wave'?`<div class="progress"><span style="width:${active.total?active.killed/active.total*100:0}%"></span></div><small>Đã hạ ${active.killed}/${active.total}</small>`:''}</div>${isActive?button('Đang chạy','','action dark',true):button(done?'↻ Chơi lại nhiệm vụ':'▶ Nhận nhiệm vụ',`acceptMission('${m.id}')`,'action')}</div>`}).join('')}</div>`).join('')}
+ ${active?`<div class="storybox" style="margin-top:12px">Đang thực hiện: <b>${active.title}</b></div>${button('Hủy nhiệm vụ',`cancelMission()`,'action dark')}`:''}`;
+}
+acceptMission=function(id){
+ let m=campaignMissionList().find(x=>x.id===id);if(!m)return;
+ if(S.activeMission){toast('Hãy hoàn thành hoặc hủy nhiệm vụ hiện tại trước.');return}
+ S.unlockedZones=DATA.zones.map(z=>z.id);
+ let z=DATA.zones.find(x=>x.id===m.zone);if(z&&S.zone!==m.zone){S.zone=m.zone;player.x=480;player.y=350;S.x=480;S.y=350;enemies=[];boss=null;log('Tự động di chuyển đến '+z.name)}
+ S.activeMission={id:m.id,title:m.title,type:m.type,total:m.count||0,killed:0,remaining:m.count||0,bossId:m.bossId,ryo:m.ryo||500,xp:m.xp||200,zone:m.zone,spawned:0};
+ enemies=[];boss=null;missionSpawnTimer=.25;
+ if(m.type==='boss'){let b=DATA.bosses.find(x=>x.id===m.bossId);if(!b){S.activeMission=null;toast('Không tìm thấy boss của nhiệm vụ.');return}boss={...b,currentHp:b.hp,phase:1,attackTimer:1.2,flash:0};target=boss;log('BOSS XUẤT HIỆN: '+b.name)}else spawnMissionEnemy();
+ log('Đã nhận nhiệm vụ: '+m.title);toast('Bắt đầu: '+m.title);updateUI();renderPanel();save();
+};
+// Chiêu mộ chỉ cần đủ Ryo, không còn điều kiện cấp độ.
+chooseHero=function(id){let h=DATA.heroes.find(x=>x.id===id);if(!h)return;if(!S.unlockedHeroes.includes(id)){if(S.ryo<(h.price||0)){toast('Cần '+fmt(h.price)+' Ryo để chiêu mộ.');return}S.ryo-=h.price||0;S.unlockedHeroes.push(id)}S.hero=id;S.name=h.name;S.baseAtk=h.power;S.hp=maxHP();S.chakra=maxCP();toast('Biến hình thành '+h.name+'!');updateUI();renderPanel();save()};
+heroesPanel=function(){return `<div class="panelhead"><h2>🥷 Nhân vật & Biến hình</h2><span>Chỉ cần đủ Ryo để chiêu mộ</span></div><div class="storybox">Mỗi nhân vật có ngoại hình và chiêu đặc trưng riêng. Chiêu đặc biệt có nút riêng luôn hiển thị trên màn hình chiến đấu và phím tắt <b>O</b>.</div><div class="gridcards">${DATA.heroes.map(h=>{let owned=S.unlockedHeroes.includes(h.id),active=S.hero===h.id,sg=HERO_SIGNATURES[h.signature];return `<div class="item"><div style="font-size:28px">${h.icon}</div><h4>${h.name}</h4><p>${h.desc}</p><div class="rowbetween"><span>Sức mạnh</span><b>${h.power}</b></div>${sg?`<div class="storybox" style="padding:8px;margin:8px 0"><b>⭐ ${sg.name}</b><small>${sg.desc}</small><small>${sg.cost} chakra · Sát thương x${sg.power}</small></div>`:''}<div class="price">${h.price?fmt(h.price)+' Ryo':'Miễn phí'}</div>${button(active?'Đang sử dụng':owned?'Chọn & biến hình':'Chiêu mộ',`chooseHero('${h.id}')`,active?'action dark':'action',active||(!owned&&S.ryo<(h.price||0)))}</div>`}).join('')}</div>`};
+// Boss có thể tái đấu không giới hạn, bỏ mọi khóa cấp và khóa nhiệm vụ.
+startBoss=function(id){let b=DATA.bosses.find(x=>x.id===id);if(!b)return;if(S.activeMission){toast('Hãy hoàn thành hoặc hủy nhiệm vụ hiện tại trước.');return}if(S.zone!==b.zone){S.zone=b.zone;player.x=480;player.y=350;S.x=480;S.y=350}boss={...b,currentHp:b.hp,phase:1,attackTimer:1.2,flash:0};enemies=[];target=boss;log('BOSS XUẤT HIỆN: '+b.name);toast('Khiêu chiến '+b.name+'!');updateUI();renderPanel();save()};
+raidPanel=function(){return `<div class="panelhead"><h2>☁️ Boss Raid — Tự do tái đấu</h2><span>${DATA.bosses.length} boss</span></div><div class="storybox">Không giới hạn cấp độ, không cần nhiệm vụ. Chọn boss, game tự chuyển đến khu vực của boss. Có thể tái đấu nhiều lần để nhận thưởng.</div><div class="gridcards">${DATA.bosses.map(b=>`<div class="item"><h4>👹 ${b.name}</h4><p>${b.story}</p><div class="rowbetween"><span>HP ${fmt(b.hp)}</span><b>${fmt(Math.floor(b.reward*2.2)+500)} Ryo</b></div><small>${zoneName(b.zone)} · ${S.bossKills.includes(b.id)?'Đã từng đánh bại · Có thể tái đấu':'Chưa đánh bại'}</small>${button('⚔️ Khiêu chiến / Tái đấu',`startBoss('${b.id}')`,'action')}</div>`).join('')}</div>`};
+// Ô chiêu đặc biệt độc lập, luôn nằm trên giao diện; không chiếm 4 ô kỹ năng thường.
+(function installSignatureButton(){
+ if(document.getElementById('heroSignatureDock'))return;
+ const dock=document.createElement('div');dock.id='heroSignatureDock';dock.style.cssText='position:fixed;right:18px;bottom:18px;z-index:9999;display:flex;flex-direction:column;gap:5px;align-items:stretch;';
+ dock.innerHTML='<div id="heroSignatureLabel" style="background:#101827ee;color:#ffe18a;padding:6px 10px;border:1px solid #e4b84c;border-radius:9px;font-size:11px;text-align:center;max-width:190px">CHIÊU ĐẶC TRƯNG · O</div><button id="heroSignatureButton" style="cursor:pointer;background:linear-gradient(135deg,#7b2cbf,#e85d04);color:white;border:2px solid #ffd166;border-radius:12px;padding:12px 16px;font-weight:900;box-shadow:0 5px 20px #0008">✨ DÙNG CHIÊU ĐẶC BIỆT</button>';
+ document.body.appendChild(dock);document.getElementById('heroSignatureButton').onclick=()=>useHeroSignature();
+})();
+const _signatureUpdateUI=updateUI;
+updateUI=function(){_signatureUpdateUI();let h=DATA.heroes.find(x=>x.id===S.hero),sk=h&&HERO_SIGNATURES[h.signature],btn=document.getElementById('heroSignatureButton'),lab=document.getElementById('heroSignatureLabel');if(btn&&lab){btn.textContent=sk?'✨ '+sk.name:'✨ CHIÊU ĐẶC BIỆT';lab.textContent=(h?h.name:'Nhân vật')+' · '+(sk?sk.cost+' Chakra · O':'Không có chiêu riêng');btn.disabled=!sk||S.chakra<sk.cost;btn.style.opacity=btn.disabled?'.55':'1'}};
+
 window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='o'){e.preventDefault();useHeroSignature()}});
 makeNPCs();updateUI();renderPanel();log('Chào mừng đến với Shinobi Legacy. Hãy nói chuyện với Iruka để bắt đầu.');requestAnimationFrame(loop);
 </script>
